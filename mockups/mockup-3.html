@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotMike — Fantasmas (C)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #f3eedf; --ink: #111; --red: #c8102e; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--cream); color: var(--ink); font-family: "Archivo", system-ui, sans-serif; }
+  a { color: inherit; }
+
+  /* ---------- Sticky tag with hover menu (same as mockup A) ---------- */
+  .tag { position: fixed; z-index: 10; left: 5.28vw; top: 0; width: 11.44vw; min-width: 88px; }
+  .tag button {
+    width: 100%; aspect-ratio: 1; border: 0; cursor: pointer; background: var(--red); color: var(--cream);
+    font: 900 clamp(14px, 1.9vw, 40px)/1 "Archivo", sans-serif; box-shadow: 0 6px 18px #0003;
+  }
+  .tag nav { display: none; margin-top: 8px; background: var(--cream); border: 2px solid var(--ink); }
+  .tag:hover nav, .tag:focus-within nav { display: block; }
+  .tag nav a {
+    display: block; padding: 12px 16px; font-weight: 800; font-size: clamp(14px, 1.1vw, 20px);
+    text-decoration: none; text-transform: uppercase; letter-spacing: .06em;
+  }
+  .tag nav a:hover, .tag nav a:focus-visible { background: var(--ink); color: var(--cream); outline: none; }
+
+  /* ---------- Live background: animated placeholder scene (swap for the looped video) ---------- */
+  .live { position: relative; height: 100vh; overflow: hidden; background: #bcd3dc; }
+  .scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .scene * { transform-box: fill-box; transform-origin: center; }
+
+  .cloud { animation: cloud var(--d, 160s) linear infinite; animation-delay: var(--o, 0s); }
+  @keyframes cloud { from { transform: translateX(-500px); } to { transform: translateX(2400px); } }
+
+  .glint { animation: glint var(--d, 4s) ease-in-out infinite; animation-delay: var(--o, 0s); opacity: 0; }
+  @keyframes glint { 50% { opacity: .55; transform: translateX(14px); } }
+
+  .blade { transform-origin: 50% 100%; animation: sway var(--d, 3s) ease-in-out infinite alternate; animation-delay: var(--o, 0s); }
+  @keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+
+  .rod { transform-box: view-box; transform-origin: 1478px 668px; animation: rod 5s ease-in-out infinite alternate; }
+  @keyframes rod { to { transform: rotate(-1.5deg); } }
+  .rod.bite { animation: bite 1.4s ease-in-out; }
+  @keyframes bite { 20% { transform: rotate(-4deg); } 40% { transform: rotate(2deg); } 60% { transform: rotate(-3deg); } }
+  .bobber { animation: bob 2.4s ease-in-out infinite alternate; }
+  @keyframes bob { to { transform: translateY(3px); } }
+
+  .rip { fill: none; stroke: #fff; stroke-opacity: .7; animation: rip 2.6s ease-out forwards; }
+  @keyframes rip { to { transform: scale(9); opacity: 0; } }
+  .fish { animation: jump 1.1s ease-in-out forwards; }
+  @keyframes jump {
+    0%   { transform: translate(0, 0) rotate(-55deg); }
+    50%  { transform: translate(45px, -80px) rotate(0); }
+    100% { transform: translate(90px, 4px) rotate(55deg); opacity: .8; }
+  }
+
+  .bird { position: absolute; width: 34px; animation: fly linear forwards; }
+  .bird svg { display: block; animation: flap .35s ease-in-out infinite alternate; }
+  @keyframes flap { to { transform: scaleY(.3); } }
+  @keyframes fly { from { transform: translateX(var(--from)); } to { transform: translate(var(--to), -6vh); } }
+
+  .note {
+    position: absolute; left: 24px; bottom: 24px; padding: 6px 12px; border-radius: 4px;
+    background: #0008; color: var(--cream); font-size: 13px; font-weight: 500;
+  }
+  .scroll { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center;
+    color: var(--cream); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 8px #0008; }
+
+  @media (prefers-reduced-motion: reduce) { .scene *, .bird { animation: none !important; } }
+
+  /* ---------- Album ---------- */
+  .wrap { width: min(1200px, 100% - 32px); margin-inline: auto; }
+  .album { display: grid; grid-template-columns: auto 1fr; gap: 24px 64px; align-items: center; padding: 120px 0 80px; }
+  .disc {
+    grid-row: span 2; width: clamp(200px, 26vw, 400px); aspect-ratio: 1; border-radius: 50%; position: relative;
+    background:
+      conic-gradient(from 30deg, #fff0 0 40deg, #ffffff22 60deg, #fff0 80deg 220deg, #ffffff18 240deg, #fff0 260deg),
+      repeating-radial-gradient(circle, #121212 0 2px, #1d1d1d 2px 4px);
+    animation: spin 8s linear infinite; box-shadow: 0 20px 40px #0004;
+  }
+  .disc::before { content: ""; position: absolute; inset: 32%; border-radius: 50%;
+    background: url("../public/media/images/album-cover.jpg") center / cover; border: 4px solid var(--red); }
+  .disc::after { content: ""; position: absolute; inset: 48.5%; border-radius: 50%; background: var(--cream); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .disc { animation: none; } }
+
+  .title { display: flex; align-items: center; gap: 24px; }
+  .play {
+    flex: none; width: 72px; height: 72px; display: grid; place-items: center;
+    border: 3px solid var(--ink); border-radius: 12px; text-decoration: none; font-size: 28px;
+  }
+  .play:hover, .play:focus-visible { background: var(--ink); color: var(--cream); }
+  .title h1 { font-weight: 900; font-size: clamp(32px, 4vw, 72px); letter-spacing: .15em; }
+  .text { border: 2px solid var(--ink); border-radius: 12px; padding: 24px 28px; font-size: 18px; line-height: 1.55; max-width: 60ch; }
+
+  /* ---------- Vinyl ---------- */
+  .vinyl { display: flex; align-items: center; gap: 56px; padding: 80px 0 120px; border-top: 3px solid var(--ink); }
+  .pack { position: relative; width: clamp(200px, 22vw, 320px); aspect-ratio: 1; flex: none; margin-right: 12%;
+    filter: drop-shadow(0 24px 30px #0004); }
+  .pack img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pack::before {
+    content: ""; position: absolute; inset: 4%; left: 38%; right: -30%; border-radius: 50%;
+    background: radial-gradient(circle, var(--red) 0 15%, #0000 15.5%), repeating-radial-gradient(circle, #121212 0 2px, #1d1d1d 2px 4px);
+  }
+  .vinyl h2 { font-weight: 900; font-size: clamp(32px, 4vw, 64px); }
+  .vinyl p { font-size: 18px; margin-top: 8px; }
+  .cta {
+    display: inline-block; margin-top: 24px; padding: .8em 2em; border-radius: 999px;
+    background: var(--ink); color: var(--cream); text-decoration: none;
+    font-weight: 900; font-size: 20px; text-transform: uppercase; letter-spacing: .08em;
+  }
+  .cta:hover, .cta:focus-visible { background: var(--red); }
+
+  footer { padding: 32px 16px 48px; text-align: center; border-top: 1px solid #0002; }
+  footer a { font-weight: 800; margin: 0 10px; }
+
+  @media (max-width: 760px) {
+    .album { grid-template-columns: 1fr; justify-items: center; }
+    .disc { grid-row: auto; }
+    .vinyl { flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="tag">
+  <button aria-haspopup="true" aria-label="Menú">NØTMIKE</button>
+  <nav aria-label="Principal">
+    <a href="#">Tienda</a>
+    <a href="#">Blog</a>
+    <a href="#album">Música</a>
+    <a href="#contacto">Contacto</a>
+  </nav>
+</div>
+
+<header class="live" aria-label="Fondo animado">
+  <!-- Placeholder motion graphic. Real version: <video autoplay muted loop playsinline> with object-fit: cover. -->
+  <svg class="scene" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d0da"/><stop offset=".6" stop-color="#eef0e2"/></linearGradient>
+      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8aa9a8"/><stop offset="1" stop-color="#4c7173"/></linearGradient>
+      <radialGradient id="sun"><stop offset="0" stop-color="#fff6dc"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>
+      <path id="mtn" d="M960 640 L1180 470 L1260 515 L1470 300 L1600 400 L1720 340 L1920 450 V640Z"/>
+      <path id="lake" d="M0 640 H1920 V770 Q1500 815 980 800 T0 785Z"/>
+      <clipPath id="lakeClip"><use href="#lake"/></clipPath>
+    </defs>
+
+    <rect width="1920" height="1080" fill="url(#sky)"/>
+    <circle cx="420" cy="260" r="300" fill="url(#sun)"/>
+    <g fill="#fff" opacity=".85">
+      <g class="cloud" style="--d:150s;--o:-40s"><ellipse cx="0" cy="170" rx="130" ry="26"/><ellipse cx="60" cy="152" rx="70" ry="30"/></g>
+      <g class="cloud" style="--d:210s;--o:-150s"><ellipse cx="0" cy="110" rx="170" ry="22"/><ellipse cx="-60" cy="96" rx="80" ry="24"/></g>
+      <g class="cloud" style="--d:180s;--o:-95s"><ellipse cx="0" cy="250" rx="100" ry="18"/></g>
+    </g>
+
+    <path d="M0 560 Q260 470 560 530 T1160 500 T1920 520 V640 H0Z" fill="#a9bbb0"/>
+    <use href="#mtn" fill="#56705a"/>
+    <g id="pines" fill="#2f4535"></g>
+    <path d="M0 605 Q220 570 430 598 T900 612 L960 640 H0Z" fill="#3f5845"/>
+    <rect y="630" width="1920" height="450" fill="#8a9c5c"/>
+
+    <use href="#lake" fill="url(#water)"/>
+    <g clip-path="url(#lakeClip)">
+      <use href="#mtn" fill="#2c4032" opacity=".22" transform="matrix(1 0 0 -1 0 1280)"/>
+      <g id="glints" fill="#fff"></g>
+    </g>
+    <g id="fx"></g>
+
+    <!-- fisherman on a rock -->
+    <path d="M1380 770 Q1420 690 1520 684 Q1625 690 1665 775Z" fill="#6e6c5d"/>
+    <path d="M1492 690 L1462 700 L1464 740" stroke="#2b2b2b" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <path d="M1488 692 L1498 640 L1532 640 L1538 692Z" fill="#ebe5d4"/>
+    <path d="M1506 652 L1478 668" stroke="#ebe5d4" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="1515" cy="624" r="14" fill="#7a5a44"/>
+    <path d="M1496 620 Q1515 596 1534 620 Z M1490 620 H1542" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="3"/>
+    <g class="rod">
+      <line x1="1478" y1="668" x2="1250" y2="520" stroke="#3a2e22" stroke-width="4" stroke-linecap="round"/>
+      <path d="M1250 520 Q1238 630 1215 732" stroke="#fff" stroke-opacity=".75" stroke-width="1.2" fill="none"/>
+      <g class="bobber"><circle cx="1215" cy="736" r="6" fill="#c8102e"/><rect x="1213" y="724" width="4" height="8" fill="#fff"/></g>
+    </g>
+
+    <!-- foreground meadow, car, picnic table -->
+    <path d="M0 880 Q420 790 900 850 T1920 830 V1080 H0Z" fill="#7d9350"/>
+    <g>
+      <path d="M180 932 Q180 902 212 896 L300 890 L340 860 L452 858 L500 890 L560 896 Q586 902 586 932Z" fill="#b04a3c"/>
+      <path d="M352 868 L440 866 L474 890 L332 892Z" fill="#cfdde0"/>
+      <circle cx="252" cy="934" r="24" fill="#222"/><circle cx="252" cy="934" r="8" fill="#bbb"/>
+      <circle cx="512" cy="934" r="24" fill="#222"/><circle cx="512" cy="934" r="8" fill="#bbb"/>
+    </g>
+    <g stroke="#7a5c3e" stroke-width="7" stroke-linecap="round">
+      <path d="M676 876 H836 M660 908 H852 M690 880 L668 950 M822 880 L844 950 M700 880 L828 946 M812 880 L684 946"/>
+    </g>
+    <path d="M0 990 Q600 925 1200 962 T1920 950 V1080 H0Z" fill="#5f7a3e"/>
+    <g id="grass" stroke="#4d6631" stroke-width="3" fill="none" stroke-linecap="round"></g>
+  </svg>
+  <p class="note">Placeholder animado: aquí va el video en loop</p>
+  <p class="scroll">Fantasmas ↓</p>
+</header>
+
+<main class="wrap">
+  <section class="album" id="album">
+    <div class="disc" aria-hidden="true"></div>
+    <div class="title">
+      <a class="play" href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy" aria-label="Escuchar en Spotify">▶</a>
+      <h1>FANTASMAS</h1>
+    </div>
+    <p class="text">
+      Texto del álbum: la historia detrás de Fantasmas, de dónde viene el sonido campestre, créditos,
+      productores y lo que significa este disco para NotMike. Placeholder para 2–3 párrafos cortos.
+    </p>
+  </section>
+
+  <section class="vinyl" aria-label="Vinilo">
+    <div class="pack"><img src="../public/media/images/album-cover.jpg" alt="Vinilo de Fantasmas"></div>
+    <div>
+      <h2>Vinilo</h2>
+      <p>Fantasmas en vinilo, edición limitada. Envíos a todo el país.</p>
+      <a class="cta" href="#">Pide el tuyo</a>
+    </div>
+  </section>
+</main>
+
+<footer id="contacto">
+  <!-- TODO: real profile URLs -->
+  <a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy">Spotify</a>
+  <a href="#">Instagram</a>
+  <a href="#">TikTok</a>
+  <a href="#">YouTube</a>
+  <a href="mailto:contacto@notmike.com">contacto@notmike.com</a>
+</footer>
+
+<script>
+  // Builds the placeholder scene's repeated bits and fires random "events":
+  // birds crossing, fish jumping, a bite on the line, ripples at the bobber.
+  const NS = 'http://www.w3.org/2000/svg';
+  const live = document.querySelector('.live');
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const svgEl = (tag, attrs, parent) => {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    parent && parent.append(el);
+    return el;
+  };
+  const vary = (el, d, o) => { el.style.setProperty('--d', d + 's'); el.style.setProperty('--o', -o + 's'); };
+
+  // pines on the mountain (ridge = polyline of #mtn)
+  const ridge = [[960,640],[1180,470],[1260,515],[1470,300],[1600,400],[1720,340],[1920,450]];
+  const ridgeY = x => { for (let i = 1; i < ridge.length; i++) { const [x0,y0] = ridge[i-1], [x1,y1] = ridge[i];
+    if (x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return 450; };
+  const pines = document.getElementById('pines');
+  for (let i = 0; i < 90; i++) {
+    const x = rand(1000, 1920), h = rand(28, 60), y = Math.min(640, ridgeY(x) + h + rand(0, 140));
+    svgEl('path', { d: `M${x} ${y - h} L${x + h * .22} ${y} L${x - h * .22} ${y}Z` }, pines);
+  }
+  // glints on the water
+  const glints = document.getElementById('glints');
+  for (let i = 0; i < 45; i++) {
+    const g = svgEl('rect', { class: 'glint', x: rand(0, 1900), y: rand(648, 790), width: rand(18, 60), height: 2, rx: 1 }, glints);
+    vary(g, rand(3, 6), rand(0, 6));
+  }
+  // grass blades
+  const grass = document.getElementById('grass');
+  for (let i = 0; i < 110; i++) {
+    const x = rand(0, 1920), y = rand(1000, 1085), h = rand(30, 80);
+    const b = svgEl('path', { class: 'blade', d: `M${x} ${y} q${rand(-6, 6)} ${-h / 2} ${rand(-14, 14)} ${-h}` }, grass);
+    vary(b, rand(2.2, 4), rand(0, 4));
+  }
+
+  const fx = document.getElementById('fx');
+  const ripple = (x, y) => {
+    const r = svgEl('ellipse', { class: 'rip', cx: x, cy: y, rx: 6, ry: 1.8, 'vector-effect': 'non-scaling-stroke' }, fx);
+    r.onanimationend = () => r.remove();
+  };
+  function fish() {
+    const x = rand(250, 1100), y = rand(705, 770);
+    const g = svgEl('g', { transform: `translate(${x} ${y})` }, fx);
+    const f = svgEl('path', { class: 'fish', d: 'M-14 0 q14 -9 28 0 q-14 9 -28 0Z M14 0 l9 -7 v14z', fill: '#3b4d4f' }, g);
+    ripple(x, y);
+    f.onanimationend = () => { ripple(x + 90, y + 4); g.remove(); };
+  }
+  const rod = document.querySelector('.rod');
+  function bite() {
+    rod.classList.add('bite'); ripple(1215, 742);
+    rod.addEventListener('animationend', () => rod.classList.remove('bite'), { once: true });
+  }
+  function bird() {
+    const el = document.createElement('div'), ltr = Math.random() < .5;
+    el.className = 'bird';
+    el.innerHTML = '<svg viewBox="0 0 40 14"><path d="M0 12 Q10 0 20 10 Q30 0 40 12" fill="none" stroke="#1b1b1b" stroke-width="2.5"/></svg>';
+    el.style.top = rand(8, 35) + 'vh';
+    el.style.setProperty('--from', ltr ? '-60px' : '100vw');
+    el.style.setProperty('--to', ltr ? '100vw' : '-60px');
+    el.style.animationDuration = rand(9, 16) + 's';
+    el.style.scale = rand(.6, 1.2);
+    el.onanimationend = e => e.target === el && el.remove();
+    live.append(el);
+  }
+  function loop(fn, min, max) { setTimeout(() => { fn(); loop(fn, min, max); }, rand(min, max)); }
+  if (!reduce) {
+    loop(bird, 3000, 9000);
+    loop(fish, 4000, 11000);
+    loop(bite, 8000, 18000);
+    loop(() => ripple(1215, 742), 2500, 5000);
+  }
+</script>
+</body>
+</html>

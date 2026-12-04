@@ -1,0 +1,11 @@
+name: Feature
+description: A new section, page or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What should it do }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why, description: "Who is it for, what does it make possible." }

@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotMike — Fantasmas</title>
+<style>
+  :root {
+    --cream: #f3eedf;
+    --page: #1a1c1b;     /* night: page background under the cover; dark so the clear disc reads as glass */
+    --ink: #111;
+    --red: #c8102e;
+    --cover: url("../public/media/images/album-cover.jpg");
+    --cover-clean: url("../public/media/images/album-cover-clean.jpg"); /* same art, baked-in logo painted out (it showed once the full art fits on portrait screens) */
+
+    --sky: #cadbe8;      /* the art's top row: colour of the band above the cover */
+    --disc: min(46vw, 72svh);           /* disc diameter; capped so it always hides behind the cover */
+    --label-r: calc(var(--disc) * .15); /* center label radius (~30% of the width, as on the real disc) */
+    --notch-r: 4vw;      /* thumb notch at cover bottom edge */
+  }
+  @font-face { font-family: "PP Right Grotesk Mono"; font-weight: 500; font-display: swap;
+    src: url("../design-assets/fonts/PPRightGroteskMono-Medium-BF660e236b4b8c4.otf") format("opentype"); }
+  @font-face { font-family: "Sofia Sans Semi Condensed"; font-weight: 1 1000; font-display: swap;
+    src: url("../design-assets/fonts/SofiaSansSemiCondensed-VariableFont_wght.ttf") format("truetype"); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--cream); font-family: "Sofia Sans Semi Condensed", system-ui, sans-serif; }
+  a { color: inherit; }
+
+  /* ---------- Sticky red tag (placeholder until the separate asset exists) ---------- */
+  .tag {
+    position: fixed; z-index: 10;
+    left: 5.28vw; top: 0; width: 11.44vw; min-width: 124px; /* 124px: "CONTACTO" fits on phones */
+  }
+  .tag button {
+    display: block; /* inline button left a baseline gap above the menu */
+    width: 100%; aspect-ratio: 1; border: 0; cursor: pointer;
+    background: var(--red) url("../design-assets/A-.png") center / cover; padding: 0;
+    position: relative; z-index: 1; /* sits on top of the menu it reveals */
+    /* layered shadow: tight contact + wide soft ambient = floats above the page */
+    box-shadow: 0 2px 4px #0002, 0 12px 24px #0003, 0 28px 56px #0002;
+    transition: transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s;
+    will-change: transform; /* layer made at load, not on first hover (avoids first-open flash) */
+  }
+  /* Open state: .open (tap/click, toggled by JS), keyboard focus, or mouse hover.
+     Hover only on real pointers: phones fake a sticky :hover on tap, which kept the menu stuck open. */
+  .tag.open button, .tag:has(:focus-visible) button {
+    transform: translateY(3px) scale(1.03);
+    box-shadow: 0 4px 8px #0002, 0 20px 36px #0003, 0 40px 80px #0002;
+  }
+  /* Menu slides down from under the tag: translate + matching clip keep its top edge
+     pinned to the tag's bottom; negative side/bottom insets leave room for the shadow.
+     Closed, only the last --lip px (the "Menú" strip) show below the tag. */
+  .tag { --lip: 30px; }
+  .tag nav {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--cream); color: var(--ink); border: 2px solid var(--ink); /* own text colour: the page text is cream at night */
+    /* shadow only while open: closed, the clip below cut it in a hard line across the strip's top edge */
+    box-shadow: 0 12px 24px #0000;
+    transform: translateY(calc(-100% + var(--lip)));
+    clip-path: inset(calc(100% - var(--lip)) -30px -30px -30px);
+    transition: transform .6s cubic-bezier(.65,0,.35,1), clip-path .6s cubic-bezier(.65,0,.35,1), box-shadow .6s;
+    will-change: transform, clip-path;
+  }
+  .tag.open nav, .tag:has(:focus-visible) nav {
+    transform: none; clip-path: inset(0 -30px -30px -30px); box-shadow: 0 12px 24px #0003;
+  }
+  .tag .lip {
+    display: flex; align-items: center; justify-content: center; gap: .5em;
+    height: calc(var(--lip) - 2px); /* minus nav's bottom border */
+    background: var(--cream); color: var(--ink); cursor: pointer;
+    font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .12em;
+  }
+  .tag .lip i { font-style: normal; transition: transform .6s cubic-bezier(.65,0,.35,1); }
+  .tag.open .lip i, .tag:has(:focus-visible) .lip i { transform: rotate(180deg); }
+  /* hidden links stay out of the tab order until the menu opens */
+  .tag nav a { visibility: hidden; transition: visibility 0s .6s; }
+  .tag.open nav a, .tag:has(:focus-visible) nav a { visibility: visible; transition-delay: 0s; }
+  @media (hover: hover) and (pointer: fine) {
+    .tag:hover button {
+      transform: translateY(3px) scale(1.03);
+      box-shadow: 0 4px 8px #0002, 0 20px 36px #0003, 0 40px 80px #0002;
+    }
+    .tag:hover nav { transform: none; clip-path: inset(0 -30px -30px -30px); box-shadow: 0 12px 24px #0003; }
+    .tag:hover .lip i { transform: rotate(180deg); }
+    .tag:hover nav a { visibility: visible; transition-delay: 0s; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tag button, .tag nav, .tag nav a, .tag .lip i { transition: none; }
+  }
+  .tag nav a {
+    display: block; padding: 15px 12px; /* 15px: 44px+ touch targets */ font-weight: 800; font-size: clamp(14px, 1.1vw, 20px);
+    text-decoration: none; text-transform: uppercase; letter-spacing: .06em;
+  }
+  .tag nav a:hover, .tag nav a:focus-visible { background: var(--ink); color: var(--cream); outline: none; }
+
+  /* ---------- Header wordmark: C- lettering in solid grey-green ----------
+     Mask = design-assets/C-mask.png (C-.png trimmed), inlined so it also works from file://. */
+  .holemark {
+    position: fixed; z-index: 9; top: .5vw; left: 50%; translate: -50% 0; /* sits in the sky above the hill ridge (~4.5vw down) */
+    width: 17vw; aspect-ratio: 977 / 226; margin: 0; pointer-events: none;
+    background: #55605b;
+    --m: url("data:image/png;base64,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");
+    -webkit-mask: var(--m) center / contain no-repeat;
+            mask: var(--m) center / contain no-repeat;
+  }
+  .holemark span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- Scroll scene: cover → disc slides out ----------
+     One set of rules for every screen size. The cover is always 100vw wide and --hc tall:
+     75% of the screen on portrait screens, the art's natural landscape crop (69.1vw) on wide
+     ones, never more than one screen. A sky-coloured band (--pad) above it centres it in the
+     first screen. The square art is drawn --art wide and shifted up by --crop-top: the hilltop
+     crop desktop always had, cut from the bottom first when the band is shorter. */
+  .stage {
+    --hc: clamp(75svh, 69.1vw, 100svh);
+    --pad: calc((100svh - var(--hc)) / 2);
+    --art: max(100vw, var(--hc));
+    --crop-top: min(var(--art) * .2255, max(0px, var(--art) * .9167 - var(--hc)));
+    position: relative; overflow: hidden; padding-top: var(--pad); /* height set by JS */
+    background: linear-gradient(var(--sky) 0 calc(var(--pad) + 2px), #0000 0); /* +2px: no hairline at fractional pad heights */
+  }
+
+  .cover {
+    position: relative; height: var(--hc); z-index: 2;
+    background: /* soft fade from the sky band into the art's own sky, so no seam shows */
+      linear-gradient(var(--sky), #0000 calc(var(--pad) * .5)),
+      var(--cover-clean) 50% calc(-1 * var(--crop-top)) / var(--art) var(--art) no-repeat;
+    /* thumb notch */
+    mask: radial-gradient(circle at 50% 100%, #0000 var(--notch-r), #000 calc(var(--notch-r) + 1px));
+  }
+
+  /* "FANTASMAS" as on the official 600x600 cover: thin grotesque caps, tracked edge to edge.
+     Pinned to the same spot on the art (57.1% down) at any crop; letters never leave the screen.
+     Letters are SVG outlines of PP Right Grotesk Mono Medium (symbols at the top of <body>),
+     so the paid font file isn't served for them; font-size still sets their size. */
+  .wordmark {
+    --inset: max(5.3vw, (100vw - var(--art)) / 2 + var(--art) * .053);
+    position: absolute; left: var(--inset); right: var(--inset);
+    top: calc(var(--art) * .571 - var(--crop-top)); transform: translateY(-50%);
+    display: flex; justify-content: space-between;
+    font-size: max(12px, var(--art) * .021); line-height: 1;
+    fill: #f3eedf; filter: drop-shadow(0 1px 6px #0006);
+  }
+
+  .wordmark svg { display: block; width: .52em; height: .705em; } /* glyph advance × cap height + overshoot */
+
+  /* Clear vinyl (the real pressing is transparent, ghosts theme). Layers, top first:
+     bright edge, gaps between tracks, fine grooves, a faint frosted tint; the page shows through.
+     .glare (below) holds the light reflections: it follows the disc but doesn't rotate,
+     like light on a spinning record. */
+  .disc, .glare {
+    position: absolute; left: 50%; top: 0; z-index: 1;
+    width: var(--disc); aspect-ratio: 1; border-radius: 50%;
+    transform: translateX(-50%); /* JS adds the slide */
+    will-change: transform; pointer-events: none;
+  }
+  .disc {
+    /* Proportions measured from the real pressing: label ~30% of the width; a clearer run-out
+       ring with thick, widely spaced grooves out to ~57%; fine music grooves (with track gaps)
+       out to ~96%; then a thin smooth edge. In radial-gradient % the disc edge is 70.7%, so:
+       label 21.2%, run-out to 40.3%, music to 67.9%. Night: lines are light on dark. */
+    background:
+      radial-gradient(circle, #0000 0 calc(70.7% - 11px), #ffffff90 calc(70.7% - 10px), #ffffff00 calc(70.7% - 8px),
+                              #ffffff10 calc(70.7% - 7px), #ffffff30 calc(70.7% - 1px), #0000 70.7%),  /* edge band */
+      radial-gradient(circle, #0000 0 22.8%, #00000033 22.96%, #ffffff27 23.26%, #0000 23.56%,
+                              #0000 0 24.3%, #00000033 24.41%, #ffffff27 24.71%, #0000 25.01%,
+                              #0000 0 25.7%, #00000033 25.86%, #ffffff27 26.16%, #0000 26.46%,
+                              #0000 0 27.2%, #00000033 27.31%, #ffffff27 27.61%, #0000 27.91%,
+                              #0000 0 28.6%, #00000033 28.76%, #ffffff27 29.06%, #0000 29.36%,
+                              #0000 0 30.1%, #00000033 30.21%, #ffffff27 30.51%, #0000 30.81%,
+                              #0000 0 31.5%, #00000033 31.66%, #ffffff27 31.96%, #0000 32.26%,
+                              #0000 0 33.0%, #00000033 33.11%, #ffffff27 33.41%, #0000 33.71%,
+                              #0000 0 34.4%, #00000033 34.56%, #ffffff27 34.86%, #0000 35.16%,
+                              #0000 0 35.9%, #00000033 36.01%, #ffffff27 36.31%, #0000 36.61%,
+                              #0000 0 37.3%, #00000033 37.46%, #ffffff27 37.76%, #0000 38.06%,
+                              #0000 0 38.8%, #00000033 38.91%, #ffffff27 39.21%, #0000 39.51%),                                                             /* run-out: thick grooves */
+      radial-gradient(circle, #0000 0 39.9%, #00000035 40.3%, #ffffff35 40.8%, #0000 41.3%,  /* run-out / music boundary */
+                              #0000 0 47%, #0000002e 47.3%, #ffffff23 47.7%, #0000 48.1%,              /* track gaps */
+                              #0000 0 54.5%, #0000002e 54.8%, #ffffff23 55.2%, #0000 55.6%,
+                              #0000 0 61%, #0000002e 61.3%, #ffffff23 61.7%, #0000 62.1%),
+      radial-gradient(circle, #ffffff0d 0 40.3%, #ffffff17 40.9% 67.9%, #ffffff10 68.3%); /* tint: clearer run-out, music area only slightly smokier */
+    backdrop-filter: blur(1.5px) brightness(1.03);
+    box-shadow: inset 0 0 0 1px #ffffff14, inset 0 0 8px #00000030; /* bevel; no offset, so spinning doesn't move it */
+  }
+  .disc-shadow { /* own element so the shadow doesn't turn with the spinning disc */
+    position: absolute; left: 50%; top: 0; z-index: 1; width: var(--disc); aspect-ratio: 1; border-radius: 50%;
+    transform: translateX(-50%); will-change: transform; pointer-events: none;
+    box-shadow: 0 14px 40px #00000059;
+  }
+  .glare {
+    background:
+      conic-gradient(from 15deg, #fff0 0 22deg, #ffffff66 32deg, #fff0 44deg 196deg, #ffffff40 208deg, #fff0 220deg),
+      linear-gradient(115deg, #fff0 40%, #ffffff14 48%, #fff0 56%);
+    /* only over the vinyl ring, not the label */
+    mask: radial-gradient(circle, #0000 0 calc(var(--label-r) + 2px), #000 calc(var(--label-r) + 12px) 68%, #0000 70.7%);
+    opacity: .45;
+  }
+  .disc::before { /* label = album art, with the spindle hole drawn on it (::after holds the grooves) */
+    content: ""; position: absolute; inset: calc(50% - var(--label-r)); border-radius: 50%;
+    background: radial-gradient(circle, var(--page) 0 .6vw, #0000 calc(.6vw + .5px)), var(--cover) center / cover;
+    border: .4vw solid var(--red);
+  }
+  .disc::after { /* fine music grooves, only in the music ring */
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-radial-gradient(circle, #ffffff15 0 1px, #00000020 1px 2px, #0000 2px 3px);
+    mask: radial-gradient(circle, #0000 0 41.1%, #000 41.5% 67.6%, #0000 67.9%);
+  }
+
+  .hint { /* sits on the cover's bottom edge, fades out as the disc comes out */
+    position: absolute; z-index: 3; pointer-events: none; left: 0; right: 0;
+    top: calc(var(--pad) + var(--hc)); transform: translateY(calc(-100% - 3svh)); text-align: center;
+    color: var(--cream); font-weight: 800; font-size: clamp(14px, 1.2vw, 22px);
+    letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 8px #0008;
+  }
+  .hint span { display: block; font-size: 2em; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(8px); } }
+
+  /* under-cover panels, beside the disc; they fade in as it lands */
+  .info, .buy {
+    position: absolute; z-index: 3; top: calc(var(--pad) + var(--hc) + 3vh); width: 21vw; min-width: 220px;
+    opacity: 0; transition: opacity .2s linear;
+  }
+  .info { left: 5vw; }
+  .buy  { right: 5vw; text-align: right; }
+  .info h1 { font-weight: 900; font-size: clamp(28px, 2.8vw, 56px); letter-spacing: .1em; line-height: 1; }
+  .info p, .buy p { font-weight: 500; font-size: clamp(14px, 1.1vw, 20px); margin-top: 1em; }
+  .countdown { font-weight: 900; font-size: clamp(20px, 1.7vw, 34px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cta {
+    display: inline-block; margin-top: 1.2em; padding: .9em 2em; border-radius: 999px;
+    background: var(--cream); color: var(--ink); text-decoration: none;
+    font-weight: 900; font-size: clamp(16px, 1.3vw, 24px); text-transform: uppercase; letter-spacing: .08em;
+  }
+  .cta:hover, .cta:focus-visible { background: var(--red); color: var(--cream); }
+  .price { display: block; font-weight: 800; }
+
+  /* Album preview player under the disc: our own audio files (Spotify's embed has no volume
+     control), with a volume slider and fades between songs. Fades in with the panels. */
+  .player {
+    position: absolute; z-index: 3; left: 50%; top: calc(var(--pad) + var(--hc) + var(--disc) / 2 + 2.5vh);
+    transform: translateX(-50%); opacity: 0;
+    display: flex; flex-direction: column; align-items: center; gap: .7rem;
+    font-size: clamp(14px, 1.1vw, 20px);
+  }
+  .play {
+    display: flex; align-items: center; gap: .7em; padding: .8em 1.6em; border: 2px solid var(--cream); border-radius: 999px;
+    background: var(--page); color: var(--cream); cursor: pointer; white-space: nowrap;
+    font-family: inherit; font-weight: 900; font-size: 1em; text-transform: uppercase; letter-spacing: .08em;
+  }
+  .play:hover, .play:focus-visible { background: var(--cream); color: var(--ink); outline: none; }
+  .play i { font-style: normal; display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%;
+            background: var(--red); color: var(--cream); font-size: .9em; }
+  .volume { display: flex; align-items: center; gap: .6em; font-weight: 800; }
+  .volume input { width: 9em; accent-color: var(--red); cursor: pointer; }
+
+  /* ---------- Phones and portrait tablets: same scroll scene, but the disc is bigger and the
+     panels stack below it instead of sitting beside it. Keep in sync with `stacked` in the JS. ---------- */
+  @media (max-width: 800px), (max-aspect-ratio: 1/1) {
+    :root { --disc: min(72vw, 72svh); --notch-r: 8vw; }
+    .stage { padding-bottom: 2rem; }
+    .info, .buy {
+      position: static; opacity: 1; width: auto; min-width: 0; margin: 0 6vw; text-align: left;
+    }
+    .player { position: static; transform: none; opacity: 1; margin: calc(var(--disc) / 2 + 1.5rem) auto 0; }
+    .info { margin-top: 2rem; }
+    .buy { margin-top: 2rem; }
+  }
+
+  /* ---------- Footer: links, socials, contact, license ---------- */
+  .site-footer { background: var(--ink); color: var(--cream); padding: 1.1rem 5vw; border-top: 1px solid #ffffff14; } /* line: footer is close to the night page colour */
+  .foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem 3rem; }
+  .site-footer h2 {
+    font-weight: 900; font-size: clamp(14px, 1.1vw, 20px); text-transform: uppercase;
+    letter-spacing: .12em; opacity: .6; margin-bottom: .4em;
+  }
+  /* ---------- Spotify drawer: fixed to the right edge, only the arrow tab shows.
+     Hover (mouse) or tap the tab to slide it in; tap the tab again, tap outside or Esc to close. ---------- */
+  .listen {
+    --w: min(440px, calc(100vw - 64px));
+    position: fixed; z-index: 11; right: 0; top: 50%;
+    display: flex; align-items: center;
+    transform: translate(var(--w), -50%);
+    transition: transform .6s cubic-bezier(.65,0,.35,1);
+  }
+  .listen.open, .listen:has(:focus-visible) { transform: translate(0, -50%); }
+  @media (hover: hover) and (pointer: fine) { .listen:hover { transform: translate(0, -50%); } }
+  .listen button {
+    display: grid; place-items: center; gap: 6px; width: 44px; padding: 14px 0; border: 0; cursor: pointer;
+    background: var(--ink); color: var(--cream); border-radius: 12px 0 0 12px; outline: 1px solid #ffffff1a;
+    box-shadow: -4px 6px 18px #0004; font: inherit;
+  }
+  .listen button img { width: 22px; height: 22px; }
+  .listen button i { font-style: normal; font-size: 18px; line-height: 1; transition: transform .6s cubic-bezier(.65,0,.35,1); }
+  .listen.open button i, .listen:has(:focus-visible) button i { transform: rotate(180deg); }
+  @media (hover: hover) and (pointer: fine) { .listen:hover button i { transform: rotate(180deg); } }
+  .listen .panel {
+    width: var(--w); padding: 10px; background: var(--ink); border-radius: 12px 0 0 12px; outline: 1px solid #ffffff1a;
+    box-shadow: -4px 10px 30px #0005;
+  }
+  .listen iframe { display: block; width: 100%; height: min(352px, 80svh); border: 0; border-radius: 12px; } /* 352px: Spotify's full-size player */
+  @media (prefers-reduced-motion: reduce) { .listen, .listen button i { transition: none; } }
+  .pills { display: flex; flex-wrap: wrap; gap: .6rem; list-style: none; padding: 0; }
+  .pills a {
+    display: inline-block; padding: .3em .9em; border: 2px solid var(--cream); border-radius: 999px;
+    font-weight: 800; text-decoration: none; transition: background .2s, color .2s;
+  }
+  .pills a:hover, .pills a:focus-visible { background: var(--cream); color: var(--ink); outline: none; }
+  .icons a { display: grid; place-items: center; width: 2.6em; height: 2.6em; padding: 0; }
+  .icons img { width: 1.3em; height: 1.3em; object-fit: contain; }
+  .icons a:hover, .icons a:focus-visible { background: #f3eedf22; } /* light icons stay visible */
+  .mail { display: inline-block; font-weight: 900; font-size: clamp(16px, 1.3vw, 24px); }
+  .mail:hover, .mail:focus-visible { color: var(--red); }
+  .legal { text-align: right; }
+  .legal p { font-size: .8rem; opacity: .7; }
+
+
+  /* ---------- Font trial: brand fonts from resources/fonts ----------
+     Display / labels: PP Right Grotesk Mono (only a Medium weight exists, so no faux-bold).
+     Body: Sofia Sans Semi Condensed (variable weight). */
+  .info h1, .site-footer h2, .countdown, .cta, .play, .tag nav a, .hint, .mail, .price, .pills a {
+    font-family: "PP Right Grotesk Mono", ui-monospace, monospace; font-weight: 500;
+  }
+  .info p, .buy p, .site-footer p { font-size: clamp(16px, 1.25vw, 22px); }
+</style>
+</head>
+<body>
+
+<!-- FANTASMAS letter shapes (outlines of PP Right Grotesk Mono Medium): the page needs no font file for them -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="wm-F" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M377 0V592H909V766H377V1221H968V1400H161V0Z"/></symbol><symbol id="wm-A" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M265 0 330 273H718L783 0H1006L683 1400H373L58 0ZM448 833C474 959 492 1067 512 1218H533C556 1067 575 959 601 833L686 427H363Z"/></symbol><symbol id="wm-N" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M315 0 314 676C314 805 305 971 292 1108L312 1110C340 987 363 909 396 822L706 0H946V1400H750V712C750 587 760 443 774 298L753 297C728 405 707 484 676 566L363 1400H118V0Z"/></symbol><symbol id="wm-T" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M641 0V1220H998V1400H66V1220H424V0Z"/></symbol><symbol id="wm-S" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M544 -22C798 -22 964 130 964 354C964 557 836 663 688 754L543 843C385 939 338 999 338 1089C338 1193 411 1262 522 1262C665 1262 734 1175 736 945L932 982C926 1280 785 1422 523 1422C289 1422 137 1280 136 1068C135 879 244 781 399 683L544 591C692 498 753 429 753 327C753 214 674 139 550 139C387 139 309 228 306 494L100 454C108 122 266 -22 544 -22Z"/></symbol><symbol id="wm-M" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M271 0 269 459C268 653 262 837 250 1059L271 1061L467 323H589L789 1060L810 1057C795 831 790 648 788 459L785 0H981V1400H726L594 883C573 799 557 731 540 648H520C502 731 487 799 465 883L331 1400H83V0Z"/></symbol></svg>
+
+<h1 class="holemark"><span>NotMike</span></h1>
+
+<div class="tag">
+  <button aria-haspopup="true" aria-expanded="false" aria-label="NotMike — menú"></button>
+  <nav aria-label="Principal">
+    <a href="#">Tienda</a>
+    <a href="#">Blog</a>
+    <a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy">Música</a>
+    <a href="#contacto">Contacto</a>
+    <span class="lip" aria-hidden="true">Menú <i>▾</i></span>
+  </nav>
+</div>
+
+<aside class="listen" aria-label="Escucha a NotMike">
+  <button aria-expanded="false" aria-controls="listen-panel" aria-label="Abrir reproductor de Spotify">
+    <img src="../public/resources/icons/spotify-light.svg" alt=""><i aria-hidden="true">‹</i>
+  </button>
+  <div class="panel" id="listen-panel">
+    <iframe id="spotify-embed" src="https://open.spotify.com/embed/artist/2A4kFqtxOV5F75jjPt6Dxy?utm_source=generator&amp;theme=0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy" title="NotMike en Spotify"></iframe>
+  </div>
+</aside>
+
+<main>
+  <section class="track" aria-label="Fantasmas — vinilo">
+    <div class="stage">
+      <div class="cover" role="img" aria-label="Portada del álbum Fantasmas de NotMike">
+        <p class="wordmark" aria-hidden="true"><svg><use href="#wm-F"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-N"/></svg><svg><use href="#wm-T"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-S"/></svg><svg><use href="#wm-M"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-S"/></svg></p>
+      </div>
+      <div class="disc-shadow" aria-hidden="true"></div>
+      <div class="disc" aria-hidden="true"></div>
+      <div class="glare" aria-hidden="true"></div>
+      <!-- Album preview player. Songs: TRACKS in the script (placeholder audio in public/media/audio for now). -->
+      <div class="player">
+        <button class="play" type="button"><i aria-hidden="true">▶</i><span>Escucha un adelanto</span></button>
+        <label class="volume"><span aria-hidden="true">🔈</span><input type="range" min="0" max="100" value="65" aria-label="Volumen"></label>
+      </div>
+      <p class="hint">Desliza para descubrir el disco <span aria-hidden="true">↓</span></p>
+
+      <div class="info">
+        <h1>FANTASMAS</h1>
+        <p>El nuevo álbum de NotMike, ahora en vinilo. Edición limitada, prensado en Colombia.</p>
+      </div>
+
+      <!-- data-release: ISO date. Remove it (or set a past date) to hide the countdown. -->
+      <div class="buy" data-release="2026-12-12T00:00:00-05:00">
+        <p class="pre">Preventa — sale el 12 de diciembre</p>
+        <div class="countdown" aria-live="off"></div>
+        <a class="cta" href="#">Compra ahora</a>
+        <p><span class="price">$180.000 COP</span>Envíos a todo el país</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer" id="contacto">
+  <div class="foot-grid">
+    <div>
+      <h2>Explora</h2>
+      <ul class="pills">
+        <li><a href="#">Tienda</a></li>
+        <li><a href="#">Blog</a></li>
+        <li><a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy">Música</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Síguenos</h2>
+      <ul class="pills icons">
+        <li><a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy" aria-label="Spotify"><img src="../public/resources/icons/spotify-light.svg" alt=""></a></li>
+        <!-- TODO: real profile URLs -->
+        <li><a href="#" aria-label="Instagram"><img src="../public/resources/icons/instagram-icon.svg" alt=""></a></li>
+        <li><a href="#" aria-label="Apple Music"><img src="../public/resources/icons/apple-music-light.svg" alt=""></a></li>
+        <li><a href="#" aria-label="YouTube"><img src="../public/resources/icons/youtube.svg" alt=""></a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Booking y prensa</h2>
+      <a class="mail" href="mailto:contacto@notmike.com">contacto@notmike.com</a>
+    </div>
+    <div class="legal">
+      <p>© 2026 NotMike. Hecho en Medellín.</p>
+      <!-- TODO: license text -->
+      <p class="license">Todos los derechos reservados.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const $ = s => document.querySelector(s);
+  // Reload should start at the cover, not wherever the browser remembers (Safari restores the old scroll).
+  // iOS Safari ignores that on reload, and a leftover #contacto in the URL jumps to the footer:
+  // drop the hash and force the top once the page is shown.
+  history.scrollRestoration = 'manual';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  addEventListener('pageshow', () => scrollTo(0, 0));
+  const stage = $('.stage'), cover = $('.cover'), disc = $('.disc'), glare = $('.glare'), discShadow = $('.disc-shadow'),
+        hint = $('.hint'), info = $('.info'), buy = $('.buy'), footer = $('.site-footer'), player = $('.player');
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const easeInOut = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+  let vw, vh, D, coverBottom, animDist;
+  const stacked = matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)'); // keep in sync with the CSS
+
+  function layout() {
+    // Phones fire resize when the URL bar shows/hides while scrolling; relaying out then
+    // changes the page height mid-scroll and snaps the scene (the jank). Skip those.
+    if (innerWidth === vw && Math.abs(innerHeight - vh) < 160) return;
+    vw = innerWidth; vh = innerHeight;
+    stage.style.height = '';
+    D = disc.offsetWidth;
+    coverBottom = cover.offsetTop + cover.offsetHeight;
+    // Same on every screen: the disc is fully out after half a screen of scrolling.
+    animDist = vh / 2;
+    if (!stacked.matches) {
+      // Side-by-side layout: the page ends right as the disc lands (cover bottom at mid-screen),
+      // unless the half disc or the panels need more room under the cover.
+      const panels = Math.max(info.offsetHeight, buy.offsetHeight) + 0.06 * vh;
+      const underDisc = D / 2 + 0.025 * vh + player.offsetHeight + 0.04 * vh; // half disc + player
+      stage.style.height = Math.ceil(Math.max(
+        animDist + vh - footer.offsetHeight,
+        coverBottom + Math.max(underDisc, panels))) + 'px';
+    }
+    cur = target(); render(cur);             // snap, no easing on load/resize
+  }
+
+  // Eased scroll: the scene follows the scroll position with a little lag (like GSAP scrub: 1),
+  // so wheel "ticks" become a weighted glide. Transforms/opacity only, so it stays on the GPU.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = 0, raf = 0, last = 0, spin = 0; // spin: extra turn while the preview plays
+  const target = () => clamp(scrollY, 0, animDist);
+  function step(now) {
+    const t = target(), dt = last ? now - last : 16.7;
+    last = now;
+    cur = reduce ? t : cur + (t - cur) * (1 - Math.pow(0.88, dt / 16.7)); // 12% per 60Hz frame, any refresh rate
+    if (Math.abs(t - cur) < 0.5) cur = t;
+    render(cur);
+    raf = cur === t ? (last = 0) : requestAnimationFrame(step);
+  }
+  function update() { if (!raf) raf = requestAnimationFrame(step); }
+
+  function render(s) {
+    const p = clamp(s / animDist);                    // 0 = top of page, 1 = disc fully out
+    const p2 = easeInOut(p);
+    const startY = coverBottom - D / 2 - 0.03 * vw;   // fully hidden behind the cover
+    const cy = startY + p2 * (coverBottom - startY);  // ends centered on the cover's bottom edge
+    disc.style.transform = `translate(-50%, ${cy - D / 2}px) rotate(${p * 300 + spin}deg)`;
+    glare.style.transform = discShadow.style.transform = `translate(-50%, ${cy - D / 2}px)`;
+    hint.style.opacity = 1 - clamp(p / 0.25);
+    info.style.opacity = buy.style.opacity = player.style.opacity = stacked.matches ? '' : clamp((p2 - 0.4) / 0.5);
+  }
+
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', layout);
+  addEventListener('load', () => { vw = 0; layout(); }); // re-measure once fonts change the footer height
+  layout();
+
+  // Menu tag: tap/click the tag or the "Menú" strip to toggle, tap anywhere else (or Esc) to close.
+  const tag = $('.tag'), tagBtn = $('.tag button');
+  const setMenu = open => {
+    tag.classList.toggle('open', open);
+    tagBtn.setAttribute('aria-expanded', open);
+    if (!open && tag.contains(document.activeElement)) document.activeElement.blur();
+  };
+  tagBtn.addEventListener('click', () => setMenu(!tag.classList.contains('open')));
+  $('.tag .lip').addEventListener('click', () => setMenu(!tag.classList.contains('open')));
+  tag.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  // pointerdown, not click: iOS doesn't fire click on plain page areas
+  addEventListener('pointerdown', e => { if (!tag.contains(e.target)) setMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  // Spotify drawer: same pattern as the tag (tap to toggle, tap outside / Esc to close).
+  const listen = $('.listen'), listenBtn = $('.listen button');
+  const setListen = open => {
+    listen.classList.toggle('open', open);
+    listenBtn.setAttribute('aria-expanded', open);
+    if (!open && listen.contains(document.activeElement)) document.activeElement.blur();
+  };
+  listenBtn.addEventListener('click', () => setListen(!listen.classList.contains('open')));
+  addEventListener('pointerdown', e => { if (!listen.contains(e.target)) setListen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setListen(false); });
+
+  // ---------- Album preview player ----------
+  // Our own <audio> files so we control the volume: Spotify's embed exposes no volume API.
+  // Volume goes through Web Audio gain nodes because iOS ignores audio.volume.
+  // Between songs: fade out, short silence, fade in on the next one.
+  const TRACKS = [ // TODO: real song previews
+    { title: 'Canción 1', src: '../public/media/audio/placeholder-1.mp3' },
+    { title: 'Canción 2', src: '../public/media/audio/placeholder-2.mp3' },
+    { title: 'Canción 3', src: '../public/media/audio/placeholder-3.mp3' },
+  ];
+  const FADE_IN = 1.2, FADE_OUT = 1.5, GAP = 0.6; // seconds
+  const playBtn = $('.play'), volInput = $('.volume input');
+  const audio = new Audio();
+  audio.preload = 'none';
+  let ctx, fade, master, idx = 0, playing = false, changing = false;
+
+  function initAudio() { // needs a user gesture (autoplay rules), so on the first click
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    fade = ctx.createGain(); master = ctx.createGain();
+    ctx.createMediaElementSource(audio).connect(fade).connect(master).connect(ctx.destination);
+    master.gain.value = volInput.value / 100;
+  }
+  function ramp(to, secs, from = fade.gain.value) {
+    const g = fade.gain, t = ctx.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(from, t); g.linearRampToValueAtTime(to, t + secs);
+    return new Promise(r => setTimeout(r, secs * 1000));
+  }
+  function label() {
+    playBtn.querySelector('i').textContent = playing ? '❚❚' : '▶';
+    playBtn.querySelector('span').textContent = playing ? `${idx + 1}/${TRACKS.length} · ${TRACKS[idx].title}` : 'Escucha un adelanto';
+    playBtn.setAttribute('aria-label', playing ? 'Pausa' : 'Reproducir adelanto');
+  }
+  // Disc spins like a record while the preview plays: speeds up and slows down with the fades.
+  const RPM = 33.3, SPIN_MAX = RPM * 6; // degrees per second
+  let spinSpeed = 0, spinRaf = 0, spinLast = 0;
+  function spinStep(now) {
+    const dt = spinLast ? (now - spinLast) / 1000 : 0;
+    spinLast = now;
+    const target = playing ? SPIN_MAX : 0;
+    spinSpeed += (target - spinSpeed) * (1 - Math.pow(0.1, dt)); // ~1s ease to speed / to a stop
+    if (!playing && spinSpeed < 1) spinSpeed = 0;
+    spin = (spin + spinSpeed * dt) % 360;
+    render(cur);
+    spinRaf = playing || spinSpeed ? requestAnimationFrame(spinStep) : (spinLast = 0);
+  }
+  function spinUpdate() { if (!reduce && !spinRaf) spinRaf = requestAnimationFrame(spinStep); }
+
+  async function start(i) {
+    if (audio.dataset.i !== String(i)) { audio.src = TRACKS[i].src; audio.dataset.i = i; }
+    idx = i; playing = true; label(); spinUpdate();
+    ramp(0, 0, 0); // silent until it starts
+    try { await audio.play(); } catch { playing = false; label(); return; } // missing file, blocked…
+    ramp(1, FADE_IN, 0);
+  }
+  async function stop() {
+    playing = false; label();
+    await ramp(0, Math.min(FADE_OUT, 0.6)); // a quick fade on pause
+    if (!playing) audio.pause();
+  }
+  async function next() { // fade out → silence → fade the next song in
+    if (changing) return;
+    changing = true;
+    await ramp(0, Math.max(0.1, Math.min(FADE_OUT, audio.duration - audio.currentTime)));
+    audio.pause();
+    await new Promise(r => setTimeout(r, GAP * 1000));
+    changing = false;
+    if (playing) start((idx + 1) % TRACKS.length);
+  }
+  audio.addEventListener('timeupdate', () => {
+    if (playing && audio.duration && audio.duration - audio.currentTime <= FADE_OUT) next();
+  });
+  audio.addEventListener('ended', () => { if (playing) next(); });
+
+  playBtn.addEventListener('click', () => {
+    if (!ctx) initAudio();
+    ctx.resume();
+    if (playing) stop();
+    else { if (spotifyPlaying) spotify.pause(); start(idx); } // one player at a time
+  });
+  volInput.addEventListener('input', () => {
+    if (master) master.gain.setTargetAtTime(volInput.value / 100, ctx.currentTime, 0.05);
+  });
+
+  // Spotify drawer: when it starts playing, stop the album preview (and vice versa above).
+  let spotify = null, spotifyPlaying = false;
+  window.onSpotifyIframeApiReady = api => {
+    const el = $('#spotify-embed');
+    api.createController(el, { uri: 'spotify:artist:2A4kFqtxOV5F75jjPt6Dxy', width: '100%', height: el.offsetHeight || 352 }, c => {
+      spotify = c;
+      c.addListener('playback_update', e => {
+        spotifyPlaying = !e.data.isPaused;
+        if (spotifyPlaying && playing) stop();
+      });
+    });
+  };
+
+  // countdown (optional: hidden when no future data-release)
+  const release = Date.parse(buy.dataset.release || '');
+  const cd = $('.countdown');
+  function tick() {
+    const ms = release - Date.now();
+    if (!(ms > 0)) { cd.hidden = true; $('.pre').hidden = true; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24,
+          m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+    cd.textContent = `${d}D ${String(h).padStart(2,'0')}H ${String(m).padStart(2,'0')}M ${String(sec).padStart(2,'0')}S`;
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+</body>
+</html>

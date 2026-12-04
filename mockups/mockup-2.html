@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotMike — Fantasmas (B)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #f3eedf; --ink: #111; --red: #c8102e; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--cream); color: var(--ink); font-family: "Archivo", system-ui, sans-serif; }
+  a { color: inherit; }
+  .wrap { width: min(1400px, 100% - 32px); margin-inline: auto; }
+
+  /* ---------- Header: tag + horizontal nav ---------- */
+  header { display: flex; align-items: flex-end; gap: 24px; padding-top: 24px; }
+  .tag {
+    flex: none; width: 120px; aspect-ratio: 1; display: grid; place-items: center;
+    background: var(--red); color: var(--cream); text-decoration: none;
+    font-weight: 900; font-size: 20px; box-shadow: 0 6px 18px #0003;
+  }
+  header nav { flex: 1; display: flex; gap: 40px; padding-bottom: 12px; border-bottom: 3px solid var(--ink); }
+  header nav a {
+    font-weight: 900; font-size: clamp(18px, 2vw, 32px); letter-spacing: .08em;
+    text-transform: uppercase; text-decoration: none;
+  }
+  header nav a:hover, header nav a:focus-visible { color: var(--red); }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative; margin-top: 24px; aspect-ratio: 16 / 8; min-height: 360px;
+    background: url("../public/media/images/album-cover.jpg") center 62% / cover;
+    display: grid; place-items: center;
+  }
+  .hero h1 {
+    color: var(--cream); font-weight: 900; letter-spacing: .4em; margin-right: -.4em;
+    font-size: clamp(36px, 7vw, 130px); text-shadow: 0 2px 24px #0006;
+  }
+  .hero .social { position: absolute; right: 24px; top: 24px; display: grid; gap: 12px; }
+  .icon {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--cream); border: 2px solid var(--ink);
+  }
+  .icon img { width: 24px; height: 24px; }
+  .icon:hover, .icon:focus-visible { background: var(--red); }
+
+  /* ---------- Album card ---------- */
+  .album {
+    display: flex; align-items: center; gap: 48px; width: fit-content; margin: 96px auto;
+    padding: 32px 56px 32px 32px; background: var(--cream); border: 2px solid var(--ink);
+    box-shadow: 0 40px 60px -20px #0005, 0 12px 20px -8px #0003;
+  }
+  .pack { position: relative; width: 200px; aspect-ratio: 1; flex: none; margin-right: 70px; }
+  .pack img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pack::before {
+    content: ""; position: absolute; inset: 4%; left: 38%; right: -30%; border-radius: 50%;
+    background:
+      radial-gradient(circle, var(--red) 0 15%, #0000 15.5%),
+      repeating-radial-gradient(circle, #121212 0 2px, #1d1d1d 2px 4px);
+  }
+  .album small { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .album h2 { font-weight: 900; font-size: 44px; letter-spacing: .12em; margin: 4px 0 8px; }
+  .cta {
+    display: inline-block; margin-top: 20px; padding: .8em 1.8em; border-radius: 999px;
+    background: var(--ink); color: var(--cream); text-decoration: none;
+    font-weight: 900; text-transform: uppercase; letter-spacing: .08em;
+  }
+  .cta:hover, .cta:focus-visible { background: var(--red); }
+
+  /* ---------- Spotify + footer ---------- */
+  .listen iframe { display: block; border: 0; border-radius: 12px; }
+  footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
+    margin-top: 96px; padding: 32px 0 48px; border-top: 3px solid var(--ink);
+  }
+  footer .name { font-weight: 900; font-size: clamp(36px, 4vw, 64px); }
+  footer .social { display: flex; flex-wrap: wrap; gap: 12px; }
+  footer p { width: 100%; }
+
+  @media (max-width: 700px) {
+    .album { flex-direction: column; text-align: center; padding: 32px; }
+    header nav { gap: 16px; }
+    .tag { width: 72px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="tag" href="#">NØTMIKE</a>
+    <nav aria-label="Principal">
+      <a href="#">Tienda</a>
+      <a href="#">Blog</a>
+      <a href="#escuchar">Música</a>
+    </nav>
+  </header>
+
+  <section class="hero" aria-label="Fantasmas">
+    <h1>FANTASMAS</h1>
+    <!-- TODO: real profile URLs -->
+    <div class="social">
+      <a class="icon" href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy" aria-label="Spotify"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/spotify.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="Apple Music"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/applemusic.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="YouTube"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/youtube.svg" alt=""></a>
+    </div>
+  </section>
+
+  <section class="album" aria-label="Vinilo">
+    <div class="pack"><img src="../public/media/images/album-cover.jpg" alt="Portada de Fantasmas"></div>
+    <div>
+      <small>Álbum · Vinilo edición limitada</small>
+      <h2>FANTASMAS</h2>
+      <p>Preventa abierta. Envíos a todo el país.</p>
+      <a class="cta" href="#">Compra ahora</a>
+    </div>
+  </section>
+
+  <section class="listen" id="escuchar">
+    <iframe src="https://open.spotify.com/embed/artist/2A4kFqtxOV5F75jjPt6Dxy?utm_source=generator"
+            width="100%" height="520" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy" title="NotMike en Spotify"></iframe>
+  </section>
+
+  <footer id="contacto">
+    <span class="name">NotMike</span>
+    <div class="social">
+      <a class="icon" href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy" aria-label="Spotify"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/spotify.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="Instagram"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/instagram.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="TikTok"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/tiktok.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="Apple Music"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/applemusic.svg" alt=""></a>
+      <a class="icon" href="#" aria-label="YouTube"><img src="https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/youtube.svg" alt=""></a>
+    </div>
+    <p>Booking y prensa: <a href="mailto:contacto@notmike.com"><strong>contacto@notmike.com</strong></a></p>
+  </footer>
+</div>
+</body>
+</html>

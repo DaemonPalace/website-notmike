@@ -1,0 +1,503 @@
+---
+// Homepage. Dark mode overrides live in src/styles/dark.css.
+import Layout from '../layouts/Layout.astro';
+import darkCss from '../styles/dark.css?raw';
+---
+<Layout title="NotMike — Fantasmas">
+<Fragment slot="head">
+<style is:inline>
+  :root {
+    --cover: url("/media/images/album-cover.jpg");
+    --cover-clean: url("/media/images/album-cover-clean.jpg"); /* same art, baked-in logo painted out (it showed once the full art fits on portrait screens) */
+
+    --sky: #cadbe8;      /* the art's top row: colour of the band above the cover */
+    --disc: min(46vw, 72svh);           /* disc diameter; capped so it always hides behind the cover */
+    --label-r: calc(var(--disc) * .18); /* center label radius */
+    --notch-r: 4vw;      /* thumb notch at cover bottom edge */
+  }
+  /* ---------- Scroll scene: cover → disc slides out ----------
+     One set of rules for every screen size. The cover is always 100vw wide and --hc tall:
+     75% of the screen on portrait screens, the art's natural landscape crop (69.1vw) on wide
+     ones, never more than one screen. A sky-coloured band (--pad) above it centres it in the
+     first screen. The square art is drawn --art wide and shifted up by --crop-top: the hilltop
+     crop desktop always had, cut from the bottom first when the band is shorter. */
+  .stage {
+    --hc: clamp(75svh, 69.1vw, 100svh);
+    --pad: calc((100svh - var(--hc)) / 2);
+    --art: max(100vw, var(--hc));
+    --crop-top: min(var(--art) * .2255, max(0px, var(--art) * .9167 - var(--hc)));
+    position: relative; overflow: hidden; padding-top: var(--pad); /* height set by JS */
+    background: linear-gradient(var(--sky) 0 calc(var(--pad) + 2px), #0000 0); /* +2px: no hairline at fractional pad heights */
+  }
+
+  .cover {
+    position: relative; height: var(--hc); z-index: 2;
+    background: /* soft fade from the sky band into the art's own sky, so no seam shows */
+      linear-gradient(var(--sky), #0000 calc(var(--pad) * .5)),
+      var(--cover-clean) 50% calc(-1 * var(--crop-top)) / var(--art) var(--art) no-repeat;
+    /* thumb notch */
+    mask: radial-gradient(circle at 50% 100%, #0000 var(--notch-r), #000 calc(var(--notch-r) + 1px));
+  }
+
+  /* "FANTASMAS" as on the official 600x600 cover: thin grotesque caps, tracked edge to edge.
+     Pinned to the same spot on the art (57.1% down) at any crop; letters never leave the screen.
+     Letters are SVG outlines of PP Right Grotesk Mono Medium (symbols at the top of <body>),
+     so the paid font file isn't served for them; font-size still sets their size. */
+  .wordmark {
+    --inset: max(5.3vw, (100vw - var(--art)) / 2 + var(--art) * .053);
+    position: absolute; left: var(--inset); right: var(--inset);
+    top: calc(var(--art) * .571 - var(--crop-top)); transform: translateY(-50%);
+    display: flex; justify-content: space-between;
+    font-size: max(12px, var(--art) * .021); line-height: 1;
+    fill: #f3eedf; filter: drop-shadow(0 1px 6px #0006);
+  }
+
+  .wordmark svg { display: block; width: .52em; height: .705em; } /* glyph advance × cap height + overshoot */
+
+  /* Clear vinyl (the real pressing is transparent, ghosts theme). Layers, top first:
+     bright edge, gaps between tracks, fine grooves, a faint frosted tint; the page shows through.
+     .glare (below) holds the light reflections: it follows the disc but doesn't rotate,
+     like light on a spinning record. */
+  .disc, .glare {
+    position: absolute; left: 50%; top: 0; z-index: 1;
+    width: var(--disc); aspect-ratio: 1; border-radius: 50%;
+    transform: translateX(-50%); /* JS adds the slide */
+    will-change: transform; pointer-events: none;
+  }
+  .disc {
+    background:
+      radial-gradient(circle, #0000 0 calc(70.7% - 4px), #ffffffc0 calc(70.7% - 3px),            /* rim: light inner line, */
+                              #0000002a calc(70.7% - 1px), #0000 70.7%),                           /* dark outer edge */
+      radial-gradient(circle, #0000 0 64.8%, #0000001c 65.2%, #ffffff60 65.6%, #0000 66.2%,        /* lead-in edge */
+                              #0000 0 53.2%, #0000001c 53.5%, #ffffff70 53.9%, #0000 54.4%,        /* gaps between tracks */
+                              #0000 0 44.2%, #0000001c 44.5%, #ffffff70 44.9%, #0000 45.4%,
+                              #0000 0 35.2%, #0000001c 35.5%, #ffffff70 35.9%, #0000 36.4%),
+      repeating-radial-gradient(circle, #ffffff2a 0 1px, #00000012 1px 2px, #0000 2px 4px),         /* grooves */
+      radial-gradient(circle, #ffffff26, #ffffff0c 55%, #8597a42e);                                  /* tint, greyer to the edge */
+    backdrop-filter: blur(1.5px) brightness(1.03);
+    box-shadow: 0 14px 40px #00000024;
+  }
+  .glare {
+    background:
+      conic-gradient(from 15deg, #fff0 0 22deg, #ffffff66 32deg, #fff0 44deg 196deg, #ffffff40 208deg, #fff0 220deg),
+      linear-gradient(115deg, #fff0 40%, #ffffff14 48%, #fff0 56%);
+    /* only over the vinyl ring, not the label */
+    mask: radial-gradient(circle, #0000 0 calc(var(--label-r) + 2px), #000 calc(var(--label-r) + 12px) 68%, #0000 70.7%);
+    opacity: .45;
+  }
+  .disc::before { /* label = album art */
+    content: ""; position: absolute; inset: calc(50% - var(--label-r)); border-radius: 50%;
+    background: var(--cover) center / cover; border: .4vw solid var(--red);
+  }
+  .disc::after { /* spindle hole */
+    content: ""; position: absolute; inset: calc(50% - .6vw); border-radius: 50%; background: var(--page);
+  }
+
+  .hint { /* sits on the cover's bottom edge, fades out as the disc comes out */
+    position: absolute; z-index: 3; pointer-events: none; left: 0; right: 0;
+    top: calc(var(--pad) + var(--hc)); transform: translateY(calc(-100% - 3svh)); text-align: center;
+    color: var(--cream); font-weight: 800; font-size: clamp(14px, 1.2vw, 22px);
+    letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 8px #0008;
+  }
+  .hint span { display: block; font-size: 2em; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(8px); } }
+
+  /* under-cover panels, beside the disc; they fade in as it lands */
+  .info, .buy {
+    position: absolute; z-index: 3; top: calc(var(--pad) + var(--hc) + 3vh); width: 21vw; min-width: 220px;
+    opacity: 0; transition: opacity .2s linear;
+  }
+  .info { left: 5vw; }
+  .buy  { right: 5vw; text-align: right; }
+  .info h1 { font-weight: 900; font-size: clamp(28px, 2.8vw, 56px); letter-spacing: .1em; line-height: 1; }
+  .info p, .buy p { font-weight: 500; font-size: clamp(14px, 1.1vw, 20px); margin-top: 1em; }
+  .countdown { font-weight: 900; font-size: clamp(20px, 1.7vw, 34px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cta {
+    display: inline-block; margin-top: 1.2em; padding: .9em 2em; border-radius: 999px;
+    background: var(--cream); color: var(--ink); text-decoration: none;
+    font-weight: 900; font-size: clamp(16px, 1.3vw, 24px); text-transform: uppercase; letter-spacing: .08em;
+  }
+  .cta:hover, .cta:focus-visible { background: var(--red); color: var(--cream); }
+  .price { display: block; font-weight: 800; }
+
+  /* Album preview player under the disc: our own audio files (Spotify's embed has no volume
+     control), with a volume slider and fades between songs. Fades in with the panels. */
+  .player {
+    position: absolute; z-index: 3; left: 50%; top: calc(var(--pad) + var(--hc) + var(--disc) / 2 + 2.5vh);
+    transform: translateX(-50%); opacity: 0;
+    display: flex; flex-direction: column; align-items: center; gap: .7rem;
+    font-size: clamp(14px, 1.1vw, 20px);
+  }
+  .play {
+    display: flex; align-items: center; gap: .7em; padding: .8em 1.6em; border: 2px solid var(--cream); border-radius: 999px;
+    background: var(--page); color: var(--cream); cursor: pointer; white-space: nowrap;
+    font-family: inherit; font-weight: 900; font-size: 1em; text-transform: uppercase; letter-spacing: .08em;
+  }
+  .play:hover, .play:focus-visible { background: var(--cream); color: var(--ink); outline: none; }
+  .play i { font-style: normal; display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%;
+            background: var(--red); color: var(--cream); font-size: .9em; }
+  .volume { display: flex; align-items: center; gap: .6em; font-weight: 800; }
+  .volume input { width: 9em; accent-color: var(--red); cursor: pointer; }
+
+  /* ---------- Phones and portrait tablets: same scroll scene, but the disc is bigger and the
+     panels stack below it instead of sitting beside it. Keep in sync with `stacked` in the JS. ---------- */
+  @media (max-width: 800px), (max-aspect-ratio: 1/1) {
+    :root { --disc: min(72vw, 72svh); --notch-r: 8vw; }
+    .stage { padding-bottom: 2rem; }
+    .info, .buy {
+      position: static; opacity: 1; width: auto; min-width: 0; margin: 0 6vw; text-align: left;
+    }
+    .player { position: static; transform: none; opacity: 1; margin: calc(var(--disc) / 2 + 1.5rem) auto 0; }
+    .info { margin-top: 2rem; }
+    .buy { margin-top: 2rem; }
+  }
+
+
+  .cta { background: var(--ink); color: var(--cream); }
+  .play { background: var(--cream); color: var(--ink); border-color: var(--ink); }
+  .play:hover, .play:focus-visible { background: var(--ink); color: var(--cream); }
+
+  /* ---------- Cream: making the clear disc read as vinyl on a light page ----------
+     (2) A thick edge: grey outer band, light line inside it, soft inner bevel.
+     (3) Grey reflections of the "room" opposite the light ones (on .glare, so they don't spin).
+     (4) A glass shadow on its own element (.disc-shadow) so it doesn't spin either.
+         (A bright caustic crescent was tried and removed: on phones it showed as a second disc.) */
+  /* Proportions measured from the real pressing (photo): label ~30% of the width; a clearer
+     run-out ring with thick, widely spaced grooves out to ~57%; fine, darker music grooves
+     (with track gaps) out to ~96%; then a thin smooth edge. In radial-gradient % below the
+     disc edge is 70.7%, so: label 21.2%, run-out to 40.3%, music to 67.9%. */
+  :root { --label-r: calc(var(--disc) * .15); }
+  .disc {
+    background:
+      radial-gradient(circle, #0000 0 calc(70.7% - 11px), #ffffffb0 calc(70.7% - 10px), #ffffff00 calc(70.7% - 8px),
+                              #8a96a018 calc(70.7% - 7px), #6f7c8638 calc(70.7% - 1px), #0000 70.7%),   /* edge band */
+      radial-gradient(circle, #0000 0 22.8%, #00000011 22.96%, #ffffff55 23.26%, #0000 23.56%,
+                              #0000 0 24.3%, #00000011 24.41%, #ffffff55 24.71%, #0000 25.01%,
+                              #0000 0 25.7%, #00000011 25.86%, #ffffff55 26.16%, #0000 26.46%,
+                              #0000 0 27.2%, #00000011 27.31%, #ffffff55 27.61%, #0000 27.91%,
+                              #0000 0 28.6%, #00000011 28.76%, #ffffff55 29.06%, #0000 29.36%,
+                              #0000 0 30.1%, #00000011 30.21%, #ffffff55 30.51%, #0000 30.81%,
+                              #0000 0 31.5%, #00000011 31.66%, #ffffff55 31.96%, #0000 32.26%,
+                              #0000 0 33.0%, #00000011 33.11%, #ffffff55 33.41%, #0000 33.71%,
+                              #0000 0 34.4%, #00000011 34.56%, #ffffff55 34.86%, #0000 35.16%,
+                              #0000 0 35.9%, #00000011 36.01%, #ffffff55 36.31%, #0000 36.61%,
+                              #0000 0 37.3%, #00000011 37.46%, #ffffff55 37.76%, #0000 38.06%,
+                              #0000 0 38.8%, #00000011 38.91%, #ffffff55 39.21%, #0000 39.51%),                                                             /* run-out: thick grooves */
+      radial-gradient(circle, #0000 0 39.9%, #00000019 40.3%, #ffffff60 40.8%, #0000 41.3%,  /* run-out / music boundary */
+                              #0000 0 47%, #00000017 47.3%, #ffffff40 47.7%, #0000 48.1%,              /* track gaps */
+                              #0000 0 54.5%, #00000017 54.8%, #ffffff40 55.2%, #0000 55.6%,
+                              #0000 0 61%, #00000017 61.3%, #ffffff40 61.7%, #0000 62.1%),
+      radial-gradient(circle, #a59f9030 0 40.3%, #a09a8a4c 40.9% 67.9%, #a59f9038 68.3%); /* tint: clearer run-out, music area only slightly smokier */
+    backdrop-filter: blur(2px) saturate(.9);
+    box-shadow: inset 0 0 0 1px #00000024, inset 0 0 8px #00000014; /* bevel; no offset, so spinning doesn't move it */
+  }
+  .disc::before { /* smaller label; the spindle hole is drawn on it (::after now holds the grooves) */
+    background: radial-gradient(circle, var(--page) 0 .6vw, #0000 calc(.6vw + .5px)), var(--cover) center / cover;
+  }
+  .disc::after { /* fine music grooves, only in the music ring */
+    inset: 0; background: repeating-radial-gradient(circle, #0000000f 0 1px, #ffffff18 1px 2px, #0000 2px 3px);
+    mask: radial-gradient(circle, #0000 0 41.1%, #000 41.5% 67.6%, #0000 67.9%);
+  }
+  .glare {
+    background:
+      /* Light from the top left. Grooves catch it as a soft radial streak through the centre,
+         aimed at the light (brighter near lobe top-left, weaker one bottom-right), spread out
+         with a gaussian falloff so it scatters; plus a broad sheen on the lit side and faint grey
+         reflections of the room at right angles to the light. */
+      conic-gradient(from 45deg, #2a333926 0deg, #2a333900 34deg 146deg, #2a33391a 180deg, #2a333900 214deg 326deg, #2a333926 360deg),
+      linear-gradient(135deg, #ffffff47 0%, #ffffff00 50%, #00000012 100%);
+    opacity: 1;
+    --streak: conic-gradient(rgb(255 255 255 / 0.031) 0.0deg, rgb(255 255 255 / 0.022) 2.5deg, rgb(255 255 255 / 0.016) 5.0deg, rgb(255 255 255 / 0.011) 7.5deg, rgb(255 255 255 / 0.008) 10.0deg, rgb(255 255 255 / 0.005) 12.5deg, rgb(255 255 255 / 0.004) 15.0deg, rgb(255 255 255 / 0.002) 17.5deg, rgb(255 255 255 / 0.001) 20.0deg, rgb(255 255 255 / 0.001) 22.5deg, rgb(255 255 255 / 0.001) 25.0deg, rgb(255 255 255 / 0.000) 27.5deg, rgb(255 255 255 / 0.000) 30.0deg, rgb(255 255 255 / 0.000) 32.5deg, rgb(255 255 255 / 0.000) 35.0deg, rgb(255 255 255 / 0.000) 37.5deg, rgb(255 255 255 / 0.000) 40.0deg, rgb(255 255 255 / 0.000) 42.5deg, rgb(255 255 255 / 0.000) 45.0deg, rgb(255 255 255 / 0.000) 47.5deg, rgb(255 255 255 / 0.000) 50.0deg, rgb(255 255 255 / 0.000) 52.5deg, rgb(255 255 255 / 0.000) 55.0deg, rgb(255 255 255 / 0.000) 57.5deg, rgb(255 255 255 / 0.000) 60.0deg, rgb(255 255 255 / 0.000) 62.5deg, rgb(255 255 255 / 0.000) 65.0deg, rgb(255 255 255 / 0.001) 67.5deg, rgb(255 255 255 / 0.001) 70.0deg, rgb(255 255 255 / 0.002) 72.5deg, rgb(255 255 255 / 0.003) 75.0deg, rgb(255 255 255 / 0.004) 77.5deg, rgb(255 255 255 / 0.007) 80.0deg, rgb(255 255 255 / 0.009) 82.5deg, rgb(255 255 255 / 0.014) 85.0deg, rgb(255 255 255 / 0.019) 87.5deg, rgb(255 255 255 / 0.026) 90.0deg, rgb(255 255 255 / 0.035) 92.5deg, rgb(255 255 255 / 0.047) 95.0deg, rgb(255 255 255 / 0.061) 97.5deg, rgb(255 255 255 / 0.078) 100.0deg, rgb(255 255 255 / 0.098) 102.5deg, rgb(255 255 255 / 0.122) 105.0deg, rgb(255 255 255 / 0.148) 107.5deg, rgb(255 255 255 / 0.178) 110.0deg, rgb(255 255 255 / 0.209) 112.5deg, rgb(255 255 255 / 0.243) 115.0deg, rgb(255 255 255 / 0.279) 117.5deg, rgb(255 255 255 / 0.322) 120.0deg, rgb(255 255 255 / 0.388) 122.5deg, rgb(255 255 255 / 0.504) 125.0deg, rgb(255 255 255 / 0.650) 127.0deg, rgb(255 255 255 / 0.694) 127.5deg, rgb(255 255 255 / 0.945) 130.0deg, rgb(255 255 255 / 1.000) 131.0deg, rgb(255 255 255 / 1.000) 132.5deg, rgb(255 255 255 / 1.000) 133.0deg, rgb(255 255 255 / 1.000) 135.0deg, rgb(255 255 255 / 1.000) 137.0deg, rgb(255 255 255 / 1.000) 137.5deg, rgb(255 255 255 / 1.000) 139.0deg, rgb(255 255 255 / 0.945) 140.0deg, rgb(255 255 255 / 0.694) 142.5deg, rgb(255 255 255 / 0.650) 143.0deg, rgb(255 255 255 / 0.504) 145.0deg, rgb(255 255 255 / 0.388) 147.5deg, rgb(255 255 255 / 0.322) 150.0deg, rgb(255 255 255 / 0.279) 152.5deg, rgb(255 255 255 / 0.243) 155.0deg, rgb(255 255 255 / 0.209) 157.5deg, rgb(255 255 255 / 0.178) 160.0deg, rgb(255 255 255 / 0.148) 162.5deg, rgb(255 255 255 / 0.122) 165.0deg, rgb(255 255 255 / 0.098) 167.5deg, rgb(255 255 255 / 0.078) 170.0deg, rgb(255 255 255 / 0.061) 172.5deg, rgb(255 255 255 / 0.047) 175.0deg, rgb(255 255 255 / 0.035) 177.5deg, rgb(255 255 255 / 0.026) 180.0deg, rgb(255 255 255 / 0.019) 182.5deg, rgb(255 255 255 / 0.014) 185.0deg, rgb(255 255 255 / 0.009) 187.5deg, rgb(255 255 255 / 0.007) 190.0deg, rgb(255 255 255 / 0.004) 192.5deg, rgb(255 255 255 / 0.003) 195.0deg, rgb(255 255 255 / 0.002) 197.5deg, rgb(255 255 255 / 0.001) 200.0deg, rgb(255 255 255 / 0.001) 202.5deg, rgb(255 255 255 / 0.000) 205.0deg, rgb(255 255 255 / 0.000) 207.5deg, rgb(255 255 255 / 0.000) 210.0deg, rgb(255 255 255 / 0.000) 212.5deg, rgb(255 255 255 / 0.000) 215.0deg, rgb(255 255 255 / 0.000) 217.5deg, rgb(255 255 255 / 0.000) 220.0deg, rgb(255 255 255 / 0.000) 222.5deg, rgb(255 255 255 / 0.000) 225.0deg, rgb(255 255 255 / 0.000) 227.5deg, rgb(255 255 255 / 0.000) 230.0deg, rgb(255 255 255 / 0.000) 232.5deg, rgb(255 255 255 / 0.000) 235.0deg, rgb(255 255 255 / 0.000) 237.5deg, rgb(255 255 255 / 0.000) 240.0deg, rgb(255 255 255 / 0.000) 242.5deg, rgb(255 255 255 / 0.001) 245.0deg, rgb(255 255 255 / 0.001) 247.5deg, rgb(255 255 255 / 0.001) 250.0deg, rgb(255 255 255 / 0.002) 252.5deg, rgb(255 255 255 / 0.004) 255.0deg, rgb(255 255 255 / 0.005) 257.5deg, rgb(255 255 255 / 0.008) 260.0deg, rgb(255 255 255 / 0.011) 262.5deg, rgb(255 255 255 / 0.016) 265.0deg, rgb(255 255 255 / 0.022) 267.5deg, rgb(255 255 255 / 0.031) 270.0deg, rgb(255 255 255 / 0.042) 272.5deg, rgb(255 255 255 / 0.055) 275.0deg, rgb(255 255 255 / 0.072) 277.5deg, rgb(255 255 255 / 0.093) 280.0deg, rgb(255 255 255 / 0.117) 282.5deg, rgb(255 255 255 / 0.145) 285.0deg, rgb(255 255 255 / 0.177) 287.5deg, rgb(255 255 255 / 0.212) 290.0deg, rgb(255 255 255 / 0.249) 292.5deg, rgb(255 255 255 / 0.289) 295.0deg, rgb(255 255 255 / 0.332) 297.5deg, rgb(255 255 255 / 0.384) 300.0deg, rgb(255 255 255 / 0.462) 302.5deg, rgb(255 255 255 / 0.598) 305.0deg, rgb(255 255 255 / 0.770) 307.0deg, rgb(255 255 255 / 0.822) 307.5deg, rgb(255 255 255 / 1.000) 310.0deg, rgb(255 255 255 / 1.000) 311.0deg, rgb(255 255 255 / 1.000) 312.5deg, rgb(255 255 255 / 1.000) 313.0deg, rgb(255 255 255 / 1.000) 315.0deg, rgb(255 255 255 / 1.000) 317.0deg, rgb(255 255 255 / 1.000) 317.5deg, rgb(255 255 255 / 1.000) 319.0deg, rgb(255 255 255 / 1.000) 320.0deg, rgb(255 255 255 / 0.822) 322.5deg, rgb(255 255 255 / 0.770) 323.0deg, rgb(255 255 255 / 0.598) 325.0deg, rgb(255 255 255 / 0.462) 327.5deg, rgb(255 255 255 / 0.384) 330.0deg, rgb(255 255 255 / 0.332) 332.5deg, rgb(255 255 255 / 0.289) 335.0deg, rgb(255 255 255 / 0.249) 337.5deg, rgb(255 255 255 / 0.212) 340.0deg, rgb(255 255 255 / 0.177) 342.5deg, rgb(255 255 255 / 0.145) 345.0deg, rgb(255 255 255 / 0.117) 347.5deg, rgb(255 255 255 / 0.093) 350.0deg, rgb(255 255 255 / 0.072) 352.5deg, rgb(255 255 255 / 0.055) 355.0deg, rgb(255 255 255 / 0.042) 357.5deg, rgb(255 255 255 / 0.031) 0.0deg);
+    /* full brilliance near the label, fading out toward the edge */
+    mask: radial-gradient(circle, #0000 0 calc(var(--label-r) + 2px), #000 calc(var(--label-r) + 12px),
+                                  #000000b0 40%, #00000060 58%, #00000030 67%, #0000 70.7%);
+  }
+  /* The light streak is drawn in thin rings (added by JS), each turned a little more than the one
+     inside it, so the streak bends gently instead of being a perfectly straight line. */
+  .glare-band { position: absolute; inset: 0; border-radius: 50%; background: var(--streak); }
+  /* soft shadow the cover casts onto the cream page (and onto the disc as it slides out) */
+  .stage::after {
+    content: ""; position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
+    top: calc(var(--pad) + var(--hc)); height: clamp(48px, 9vw, 140px);
+    background: linear-gradient(#00000066, #0000002e 22%, #00000012 55%, #0000);
+    /* no cover edge under the notch (it's a hole), so no shadow there: fades out around it;
+       and like a soft spotlight on the middle of the page: lightest just left of centre (toward
+       the top-left light), smoothly darker toward the sides, most on the right */
+    mask: radial-gradient(circle at 50% 0, #0000 calc(var(--notch-r) - 2px), #000 calc(var(--notch-r) + 14px)),
+          radial-gradient(ellipse 75% 400% at 40% 0, #00000040, #00000080 45%, #000 100%);
+    mask-composite: intersect;
+  }
+  /* the disc seen through the thumb notch is under the cover: soft shade from the notch's edge,
+     heavier along the left side (the rim between it and the top-left light) */
+  .stage::before {
+    content: ""; position: absolute; z-index: 2; pointer-events: none; left: 50%;
+    top: calc(var(--pad) + var(--hc) - var(--notch-r)); width: calc(var(--notch-r) * 2); height: var(--notch-r);
+    translate: -50% 0; border-radius: var(--notch-r) var(--notch-r) 0 0;
+    /* shade only near the notch's rim, where the cover's edge is; the middle stays lit */
+    background: radial-gradient(circle at 64% 100%, #0000 0 45%, #00000012 68%, #00000026 88%, #00000033 100%);
+  }
+  .disc-shadow {
+    position: absolute; left: 50%; top: 0; z-index: 1; width: var(--disc); aspect-ratio: 1; border-radius: 50%;
+    transform: translateX(-50%); will-change: transform; pointer-events: none;
+    box-shadow:
+      /* light from the top left, so everything is cast down and to the right */
+      12px 18px 34px #0000002e,   /*     soft shadow */
+      4px 6px 10px #0000001a;     /*     contact shadow */
+  }
+
+  /* Play pill: the whole left end is the red play/pause button; fixed width so it never resizes */
+  .play { padding: 0; gap: 0; overflow: hidden; align-items: stretch; }
+  .play i { width: 3.4em; height: auto; border-radius: 0; font-size: 1em; display: grid; place-items: center;
+            background: var(--red); color: var(--cream); }
+  .play i::before { content: ""; width: 1em; height: 1em; background: currentColor;
+                    -webkit-mask: url("/resources/icons/play.svg") center / contain no-repeat;
+                            mask: url("/resources/icons/play.svg") center / contain no-repeat; }
+  .play.is-playing i::before { -webkit-mask-image: url("/resources/icons/pause.svg"); mask-image: url("/resources/icons/pause.svg"); }
+  .play span { width: 18em; padding: .9em 1.2em; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .volume .ico { --i: url("/resources/icons/volume.svg"); width: 1.15em; height: 1.15em; }
+
+  /* Compra ahora: arrow on the right that nudges forward every few seconds, and on hover */
+  .cta { display: inline-flex; align-items: center; gap: .6em; }
+  .cta .ico { --i: url("/resources/icons/arrow-small-right.svg"); width: 1.2em; height: 1.2em;
+              animation: nudge 3.2s cubic-bezier(.45,0,.25,1) infinite; transition: translate .3s; }
+  .cta:hover .ico, .cta:focus-visible .ico { animation: none; translate: .3em 0; }
+  @keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateX(.3em); } 90% { transform: translateX(0); } }
+  @media (prefers-reduced-motion: reduce) { .cta .ico { animation: none; } }
+
+  .info h1, .cta, .play { letter-spacing: var(--track); }
+  .hint { letter-spacing: var(--track-label); }
+  .hint { font-size: clamp(14px, 1.1vw, 20px); }
+  /* scroll cue bobs three times, then rests */
+  .hint span { animation-iteration-count: 3; }
+  @media (prefers-reduced-motion: reduce) { .hint span { animation: none; } }
+  /* side panels: text a step larger so it holds its own next to the disc */
+  .info p, .buy p { font-size: clamp(15px, 1.2vw, 22px); }
+
+  /* phones: even rhythm under the disc, small print aligned with the rest of the footer */
+  @media (max-width: 800px), (max-aspect-ratio: 1/1) {
+    .player { margin-top: calc(var(--disc) / 2 + 40px); }
+    .info { margin-top: 40px; }
+    .buy { margin-top: 32px; }
+  }
+</style>
+<style is:inline set:html={darkCss} />
+</Fragment>
+
+<!-- FANTASMAS letter shapes (outlines of PP Right Grotesk Mono Medium): the page needs no font file for them -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="wm-F" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M377 0V592H909V766H377V1221H968V1400H161V0Z"/></symbol><symbol id="wm-A" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M265 0 330 273H718L783 0H1006L683 1400H373L58 0ZM448 833C474 959 492 1067 512 1218H533C556 1067 575 959 601 833L686 427H363Z"/></symbol><symbol id="wm-N" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M315 0 314 676C314 805 305 971 292 1108L312 1110C340 987 363 909 396 822L706 0H946V1400H750V712C750 587 760 443 774 298L753 297C728 405 707 484 676 566L363 1400H118V0Z"/></symbol><symbol id="wm-T" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M641 0V1220H998V1400H66V1220H424V0Z"/></symbol><symbol id="wm-S" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M544 -22C798 -22 964 130 964 354C964 557 836 663 688 754L543 843C385 939 338 999 338 1089C338 1193 411 1262 522 1262C665 1262 734 1175 736 945L932 982C926 1280 785 1422 523 1422C289 1422 137 1280 136 1068C135 879 244 781 399 683L544 591C692 498 753 429 753 327C753 214 674 139 550 139C387 139 309 228 306 494L100 454C108 122 266 -22 544 -22Z"/></symbol><symbol id="wm-M" viewBox="0 -1422 1064 1444"><path transform="scale(1,-1)" d="M271 0 269 459C268 653 262 837 250 1059L271 1061L467 323H589L789 1060L810 1057C795 831 790 648 788 459L785 0H981V1400H726L594 883C573 799 557 731 540 648H520C502 731 487 799 465 883L331 1400H83V0Z"/></symbol></svg>
+
+<main>
+  <section class="track" aria-label="Fantasmas — vinilo">
+    <div class="stage">
+      <div class="cover" role="img" aria-label="Portada del álbum Fantasmas de NotMike">
+        <p class="wordmark" aria-hidden="true"><svg><use href="#wm-F"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-N"/></svg><svg><use href="#wm-T"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-S"/></svg><svg><use href="#wm-M"/></svg><svg><use href="#wm-A"/></svg><svg><use href="#wm-S"/></svg></p>
+      </div>
+      <div class="disc-shadow" aria-hidden="true"></div>
+      <div class="disc" aria-hidden="true"></div>
+      <div class="glare" aria-hidden="true"></div>
+      <!-- Album preview player. Songs: TRACKS in the script (placeholder audio in public/media/audio for now). -->
+      <div class="player">
+        <button class="play" type="button"><i aria-hidden="true"></i><span>Escucha un adelanto</span></button>
+        <label class="volume"><i class="ico" aria-hidden="true"></i><input type="range" min="0" max="100" value="65" aria-label="Volumen"></label>
+      </div>
+      <p class="hint">Desliza para descubrir el disco <span aria-hidden="true">↓</span></p>
+
+      <div class="info">
+        <h1>FANTASMAS</h1>
+        <p>El nuevo álbum de NotMike, ahora en vinilo. Edición limitada, prensado en Colombia.</p>
+      </div>
+
+      <!-- data-release: ISO date. Remove it (or set a past date) to hide the countdown. -->
+      <div class="buy" data-release="2026-12-12T00:00:00-05:00">
+        <p class="pre">Preventa — sale el 12 de diciembre</p>
+        <div class="countdown" aria-live="off"></div>
+        <a class="cta" href="#">Compra ahora <i class="ico" aria-hidden="true"></i></a>
+        <p><span class="price">$180.000 COP</span>Envíos a todo el país</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script is:inline slot="scripts">
+  const $ = s => document.querySelector(s);
+  // Reload should start at the cover, not wherever the browser remembers (Safari restores the old scroll).
+  // iOS Safari ignores that on reload, and a leftover #contacto in the URL jumps to the footer:
+  // drop the hash and force the top once the page is shown.
+  history.scrollRestoration = 'manual';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  addEventListener('pageshow', () => scrollTo(0, 0));
+  const stage = $('.stage'), cover = $('.cover'), disc = $('.disc'), glare = $('.glare'), discShadow = $('.disc-shadow'),
+        hint = $('.hint'), info = $('.info'), buy = $('.buy'), footer = $('.site-footer'), player = $('.player');
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const easeInOut = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+  let vw, vh, D, coverBottom, animDist;
+  const stacked = matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)'); // keep in sync with the CSS
+
+  function layout() {
+    // Phones fire resize when the URL bar shows/hides while scrolling; relaying out then
+    // changes the page height mid-scroll and snaps the scene (the jank). Skip those.
+    if (innerWidth === vw && Math.abs(innerHeight - vh) < 160) return;
+    vw = innerWidth; vh = innerHeight;
+    stage.style.height = '';
+    D = disc.offsetWidth;
+    coverBottom = cover.offsetTop + cover.offsetHeight;
+    // Same on every screen: the disc is fully out after half a screen of scrolling.
+    animDist = vh / 2;
+    if (!stacked.matches) {
+      // Side-by-side layout: the page ends right as the disc lands (cover bottom at mid-screen),
+      // unless the half disc or the panels need more room under the cover.
+      const panels = Math.max(info.offsetHeight, buy.offsetHeight) + 0.06 * vh;
+      const underDisc = D / 2 + 0.025 * vh + player.offsetHeight + 0.04 * vh; // half disc + player
+      stage.style.height = Math.ceil(Math.max(
+        animDist + vh - footer.offsetHeight,
+        coverBottom + Math.max(underDisc, panels))) + 'px';
+    }
+    cur = target(); render(cur);             // snap, no easing on load/resize
+  }
+
+  // Eased scroll: the scene follows the scroll position with a little lag (like GSAP scrub: 1),
+  // so wheel "ticks" become a weighted glide. Transforms/opacity only, so it stays on the GPU.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = 0, raf = 0, last = 0, spin = 0; // spin: extra turn while the preview plays
+  const target = () => clamp(scrollY, 0, animDist);
+  function step(now) {
+    const t = target(), dt = last ? now - last : 16.7;
+    last = now;
+    cur = reduce ? t : cur + (t - cur) * (1 - Math.pow(0.88, dt / 16.7)); // 12% per 60Hz frame, any refresh rate
+    if (Math.abs(t - cur) < 0.5) cur = t;
+    render(cur);
+    raf = cur === t ? (last = 0) : requestAnimationFrame(step);
+  }
+  function update() { if (!raf) raf = requestAnimationFrame(step); }
+
+  function render(s) {
+    const p = clamp(s / animDist);                    // 0 = top of page, 1 = disc fully out
+    const p2 = easeInOut(p);
+    const startY = coverBottom - D / 2 - 0.03 * vw;   // fully hidden behind the cover
+    const cy = startY + p2 * (coverBottom - startY);  // ends centered on the cover's bottom edge
+    disc.style.transform = `translate(-50%, ${cy - D / 2}px) rotate(${p * 300 + spin}deg)`;
+    glare.style.transform = discShadow.style.transform = `translate(-50%, ${cy - D / 2}px)`;
+    hint.style.opacity = 1 - clamp(p / 0.25);
+    info.style.opacity = buy.style.opacity = player.style.opacity = stacked.matches ? '' : clamp((p2 - 0.4) / 0.5);
+  }
+
+  // Curved light: rings from the label to the edge, each rotated a bit more (ease-in, so the bend
+  // grows outward). Soft-edged ring masks overlap (each solid across its own step) so the rings
+  // blend with no dimmer seams between them.
+  {
+    const RINGS = 18, BEND = 9;                  // BEND: extra degrees of turn at the outer edge
+    const r0 = 21, r1 = 71, step = (r1 - r0) / (RINGS - 1); // radial-gradient %, label edge → disc edge
+    for (let k = 0; k < RINGS; k++) {
+      const r = r0 + k * step, t = k / (RINGS - 1);
+      const band = document.createElement('div');
+      band.className = 'glare-band';
+      band.style.transform = `rotate(${(BEND * t * t).toFixed(2)}deg)`;
+      band.style.mask = `radial-gradient(circle, #0000 ${(r - step).toFixed(2)}%, #000 ${(r - step / 2).toFixed(2)}% ${(r + step / 2).toFixed(2)}%, #0000 ${(r + step).toFixed(2)}%)`;
+      glare.append(band);
+    }
+  }
+
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', layout);
+  addEventListener('load', () => { vw = 0; layout(); }); // re-measure once fonts change the footer height
+  layout();
+
+  // ---------- Album preview player ----------
+  // Our own <audio> files so we control the volume: Spotify's embed exposes no volume API.
+  // Volume goes through Web Audio gain nodes because iOS ignores audio.volume.
+  // Between songs: fade out, short silence, fade in on the next one.
+  const TRACKS = [ // TODO: real song previews
+    { title: 'Canción 1', src: '/media/audio/placeholder-1.mp3' },
+    { title: 'Canción 2', src: '/media/audio/placeholder-2.mp3' },
+    { title: 'Canción 3', src: '/media/audio/placeholder-3.mp3' },
+  ];
+  const FADE_IN = 1.2, FADE_OUT = 1.5, GAP = 0.6; // seconds
+  const playBtn = $('.play'), volInput = $('.volume input');
+  const audio = new Audio();
+  audio.preload = 'none';
+  let ctx, fade, master, idx = 0, playing = false, changing = false;
+
+  function initAudio() { // needs a user gesture (autoplay rules), so on the first click
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    fade = ctx.createGain(); master = ctx.createGain();
+    ctx.createMediaElementSource(audio).connect(fade).connect(master).connect(ctx.destination);
+    master.gain.value = volInput.value / 100;
+  }
+  function ramp(to, secs, from = fade.gain.value) {
+    const g = fade.gain, t = ctx.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(from, t); g.linearRampToValueAtTime(to, t + secs);
+    return new Promise(r => setTimeout(r, secs * 1000));
+  }
+  function label() {
+    playBtn.classList.toggle('is-playing', playing);
+    playBtn.querySelector('span').textContent = playing ? `${idx + 1}/${TRACKS.length} · ${TRACKS[idx].title}` : 'Escucha un adelanto';
+    playBtn.setAttribute('aria-label', playing ? 'Pausa' : 'Reproducir adelanto');
+  }
+  // Disc spins like a record while the preview plays: speeds up and slows down with the fades.
+  const RPM = 100 / 3, SPIN_MAX = RPM * 6; // 33⅓ RPM = 200 degrees per second
+  let spinSpeed = 0, spinRaf = 0, spinLast = 0;
+  function spinStep(now) {
+    const dt = spinLast ? (now - spinLast) / 1000 : 0;
+    spinLast = now;
+    const target = playing ? SPIN_MAX : 0;
+    spinSpeed += (target - spinSpeed) * (1 - Math.pow(0.1, dt)); // ~1s ease to speed / to a stop
+    if (!playing && spinSpeed < 1) spinSpeed = 0;
+    spin = (spin + spinSpeed * dt) % 360;
+    render(cur);
+    spinRaf = playing || spinSpeed ? requestAnimationFrame(spinStep) : (spinLast = 0);
+  }
+  function spinUpdate() { if (!reduce && !spinRaf) spinRaf = requestAnimationFrame(spinStep); }
+
+  async function start(i) {
+    if (audio.dataset.i !== String(i)) { audio.src = TRACKS[i].src; audio.dataset.i = i; }
+    idx = i; playing = true; label(); spinUpdate();
+    ramp(0, 0, 0); // silent until it starts
+    try { await audio.play(); } catch { playing = false; label(); return; } // missing file, blocked…
+    ramp(1, FADE_IN, 0);
+  }
+  async function stop() {
+    playing = false; label();
+    await ramp(0, Math.min(FADE_OUT, 0.6)); // a quick fade on pause
+    if (!playing) audio.pause();
+  }
+  async function next() { // fade out → silence → fade the next song in
+    if (changing) return;
+    changing = true;
+    await ramp(0, Math.max(0.1, Math.min(FADE_OUT, audio.duration - audio.currentTime)));
+    audio.pause();
+    await new Promise(r => setTimeout(r, GAP * 1000));
+    changing = false;
+    if (playing) start((idx + 1) % TRACKS.length);
+  }
+  audio.addEventListener('timeupdate', () => {
+    if (playing && audio.duration && audio.duration - audio.currentTime <= FADE_OUT) next();
+  });
+  audio.addEventListener('ended', () => { if (playing) next(); });
+
+  playBtn.addEventListener('click', () => {
+    if (!ctx) initAudio();
+    ctx.resume();
+    if (playing) stop();
+    else { dispatchEvent(new Event('preview:play')); start(idx); } // one player at a time (the drawer pauses)
+  });
+  volInput.addEventListener('input', () => {
+    if (master) master.gain.setTargetAtTime(volInput.value / 100, ctx.currentTime, 0.05);
+  });
+
+  // Spotify drawer started playing: stop the album preview.
+  addEventListener('spotify:play', () => { if (playing) stop(); });
+
+  // countdown (optional: hidden when no future data-release)
+  const release = Date.parse(buy.dataset.release || '');
+  const cd = $('.countdown');
+  function tick() {
+    const ms = release - Date.now();
+    if (!(ms > 0)) { cd.hidden = true; $('.pre').hidden = true; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24,
+          m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+    cd.textContent = `${d}D ${String(h).padStart(2,'0')}H ${String(m).padStart(2,'0')}M ${String(sec).padStart(2,'0')}S`;
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+</Layout>

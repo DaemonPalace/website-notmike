@@ -1,0 +1,340 @@
+---
+// Shared shell for every page: head, menu tag, Spotify drawer, footer.
+// Pages put extra <head> content in slot="head" and scripts that need the footer in slot="scripts".
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<script is:inline>
+  // Theme before first paint (no flash): the visitor's saved choice, else the device's light/dark setting.
+  try { document.documentElement.dataset.theme = localStorage.getItem('theme') ||
+    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&display=swap" rel="stylesheet">
+<style is:inline>
+  :root {
+    --cream: #f3eedf;
+    --page: #1a1c1b;     /* night: page background under the cover; dark so the clear disc reads as glass */
+    --ink: #111;
+    --red: #c8102e;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--cream); font-family: "Archivo", system-ui, sans-serif; }
+  a { color: inherit; }
+
+  /* ---------- Sticky red tag (placeholder until the separate asset exists) ---------- */
+  .tag {
+    position: fixed; z-index: 10;
+    left: 5.28vw; top: 0; width: 11.44vw; min-width: 124px; /* 124px: "CONTACTO" fits on phones */
+  }
+  .tag button {
+    display: block; /* inline button left a baseline gap above the menu */
+    width: 100%; aspect-ratio: 1; border: 0; cursor: pointer;
+    background: var(--red) url("/media/images/B-.png") center / cover; padding: 0; /* oval graphic only (B): NotMike is already in the header */
+    position: relative; z-index: 1; /* sits on top of the menu it reveals */
+    /* layered shadow: tight contact + wide soft ambient = floats above the page */
+    box-shadow: 1px 2px 4px #0002, 7px 12px 24px #0003, 16px 28px 56px #0002; /* light from the top left */
+    transition: transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s;
+    will-change: transform; /* layer made at load, not on first hover (avoids first-open flash) */
+  }
+  /* Open state: .open (tap/click, toggled by JS), keyboard focus, or mouse hover.
+     Hover only on real pointers: phones fake a sticky :hover on tap, which kept the menu stuck open. */
+  .tag.open button, .tag:has(:focus-visible) button {
+    transform: translateY(3px) scale(1.03);
+    box-shadow: 2px 4px 8px #0002, 12px 20px 36px #0003, 24px 40px 80px #0002;
+  }
+  /* Menu slides down from under the tag: translate + matching clip keep its top edge
+     pinned to the tag's bottom; negative side/bottom insets leave room for the shadow.
+     Closed, only the last --lip px (the "Menú" strip) show below the tag. */
+  .tag { --lip: 30px; }
+  .tag nav {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--cream); color: var(--ink); border: 2px solid var(--ink); /* own text colour: the page text is cream at night */
+    /* shadow only while open: closed, the clip below cut it in a hard line across the strip's top edge */
+    box-shadow: 7px 12px 24px #0000;
+    transform: translateY(calc(-100% + var(--lip)));
+    clip-path: inset(calc(100% - var(--lip)) -30px -30px -30px);
+    transition: transform .6s cubic-bezier(.65,0,.35,1), clip-path .6s cubic-bezier(.65,0,.35,1), box-shadow .6s;
+    will-change: transform, clip-path;
+  }
+  .tag.open nav, .tag:has(:focus-visible) nav {
+    transform: none; clip-path: inset(0 -30px -30px -30px); box-shadow: 7px 12px 24px #0003;
+  }
+  .tag .lip {
+    display: flex; align-items: center; justify-content: center; gap: .5em;
+    height: calc(var(--lip) - 2px); /* minus nav's bottom border */
+    background: var(--cream); color: var(--ink); cursor: pointer;
+    font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .12em;
+  }
+  .tag .lip i { font-style: normal; transition: transform .6s cubic-bezier(.65,0,.35,1); }
+  .tag.open .lip i, .tag:has(:focus-visible) .lip i { transform: rotate(180deg); }
+  /* hidden links stay out of the tab order until the menu opens */
+  .tag nav a { visibility: hidden; transition: visibility 0s .6s; }
+  .tag.open nav a, .tag:has(:focus-visible) nav a { visibility: visible; transition-delay: 0s; }
+  @media (hover: hover) and (pointer: fine) {
+    .tag:hover button {
+      transform: translateY(3px) scale(1.03);
+      box-shadow: 2px 4px 8px #0002, 12px 20px 36px #0003, 24px 40px 80px #0002;
+    }
+    .tag:hover nav { transform: none; clip-path: inset(0 -30px -30px -30px); box-shadow: 7px 12px 24px #0003; }
+    .tag:hover .lip i { transform: rotate(180deg); }
+    .tag:hover nav a { visibility: visible; transition-delay: 0s; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tag button, .tag nav, .tag nav a, .tag .lip i { transition: none; }
+  }
+  .tag nav a {
+    display: block; padding: 15px 12px; /* 15px: 44px+ touch targets */ font-weight: 800; font-size: clamp(14px, 1.1vw, 20px);
+    text-decoration: none; text-transform: uppercase; letter-spacing: .06em;
+  }
+  .tag nav a:hover, .tag nav a:focus-visible { background: var(--ink); color: var(--cream); outline: none; }
+
+  /* ---------- Header wordmark: C- lettering in solid grey-green ----------
+     Mask = design-assets/C-mask.png (C-.png trimmed), inlined so it also works from file://. */
+  .holemark {
+    position: fixed; z-index: 9; top: .5vw; left: 50%; translate: -50% 0; /* sits in the sky above the hill ridge (~4.5vw down) */
+    width: 17vw; aspect-ratio: 977 / 226; margin: 0; pointer-events: none;
+    background: #55605b;
+    --m: url("data:image/png;base64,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");
+    -webkit-mask: var(--m) center / contain no-repeat;
+            mask: var(--m) center / contain no-repeat;
+  }
+  .holemark span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- Footer: links, socials, contact, license ---------- */
+  .site-footer { background: var(--ink); color: var(--cream); padding: 1.1rem 5vw; border-top: 1px solid #ffffff14; } /* line: footer is close to the night page colour */
+  .foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem 3rem; }
+  .site-footer h2 {
+    font-weight: 900; font-size: clamp(14px, 1.1vw, 20px); text-transform: uppercase;
+    letter-spacing: .12em; opacity: .6; margin-bottom: .4em;
+  }
+  /* ---------- Spotify drawer: fixed to the right edge, only the arrow tab shows.
+     Hover (mouse) or tap the tab to slide it in; tap the tab again, tap outside or Esc to close. ---------- */
+  .listen {
+    --w: min(440px, calc(100vw - 64px));
+    position: fixed; z-index: 11; right: 0; top: 50%;
+    display: flex; align-items: center;
+    transform: translate(var(--w), -50%);
+    transition: transform .6s cubic-bezier(.65,0,.35,1);
+  }
+  .listen.open, .listen:has(:focus-visible) { transform: translate(0, -50%); }
+  @media (hover: hover) and (pointer: fine) { .listen:hover { transform: translate(0, -50%); } }
+  .listen button {
+    display: grid; place-items: center; gap: 6px; width: 44px; padding: 14px 0; border: 0; cursor: pointer;
+    background: var(--ink); color: var(--cream); border-radius: 12px 0 0 12px; outline: 1px solid #ffffff1a;
+    box-shadow: 3px 6px 18px #0004; font: inherit;
+  }
+  .listen button img { width: 22px; height: 22px; }
+  .listen button i { font-style: normal; font-size: 18px; line-height: 1; transition: transform .6s cubic-bezier(.65,0,.35,1); }
+  .listen.open button i, .listen:has(:focus-visible) button i { transform: rotate(180deg); }
+  @media (hover: hover) and (pointer: fine) { .listen:hover button i { transform: rotate(180deg); } }
+  .listen .panel {
+    width: var(--w); padding: 10px; background: var(--ink); border-radius: 12px 0 0 12px; outline: 1px solid #ffffff1a;
+    box-shadow: 5px 10px 30px #0005;
+  }
+  .listen iframe { display: block; width: 100%; height: min(352px, 80svh); border: 0; border-radius: 12px; } /* 352px: Spotify's full-size player */
+  @media (prefers-reduced-motion: reduce) { .listen, .listen button i { transition: none; } }
+  .pills { display: flex; flex-wrap: wrap; gap: .6rem; list-style: none; padding: 0; }
+  .pills a {
+    display: inline-block; padding: .3em .9em; border: 2px solid var(--cream); border-radius: 999px;
+    font-weight: 800; text-decoration: none; transition: background .2s, color .2s;
+  }
+  .pills a:hover, .pills a:focus-visible { background: var(--cream); color: var(--ink); outline: none; }
+  .icons a { display: grid; place-items: center; width: 2.6em; height: 2.6em; padding: 0; }
+  .icons img { width: 1.3em; height: 1.3em; object-fit: contain; }
+  .icons a:hover, .icons a:focus-visible { background: #f3eedf22; } /* light icons stay visible */
+  .mail { display: inline-block; font-weight: 900; font-size: clamp(16px, 1.3vw, 24px); }
+  .mail:hover, .mail:focus-visible { color: var(--red); }
+  .legal { text-align: right; }
+  .legal p { font-size: .8rem; opacity: .7; }
+
+
+  /* ---------- Cream page (was the "comparison" overrides) ---------- */
+  :root { --page: var(--cream); }
+  body { color: var(--ink); }
+  .site-footer { border-top: 0; }
+
+  /* ---------- Dark mode: html[data-theme="dark"] (set in the head script, toggled in the footer).
+     Site-wide overrides here; each page adds its own (the homepage: src/styles/dark.css). ---------- */
+  :root[data-theme="dark"] { --page: #1a1c1b; }
+  [data-theme="dark"] body { color: var(--cream); }
+  [data-theme="dark"] .site-footer { border-top: 1px solid #ffffff14; } /* footer is close to the dark page colour */
+
+  /* footer switch: label plus a small track and knob */
+  .theme-toggle {
+    display: inline-flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; background: none; cursor: pointer;
+    color: inherit; font: inherit; font-weight: 800;
+  }
+  .theme-toggle::after {
+    content: ""; width: 36px; height: 20px; border-radius: 10px; border: 2px solid currentColor; box-sizing: border-box;
+    background: radial-gradient(circle at 8px 50%, currentColor 5px, #0000 5.5px);
+    transition: background-position .2s;
+  }
+  .theme-toggle[aria-checked="true"]::after { background-color: var(--red); border-color: var(--red); background-position: 16px 0; }
+  .theme-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  @media (prefers-reduced-motion: reduce) { .theme-toggle::after { transition: none; } }
+
+  /* ---------- Icons (Flaticon UIcons, resources/icons/*.svg), drawn as masks in the text colour ---------- */
+  .ico { display: inline-block; width: 1em; height: 1em; flex: none; background: currentColor;
+         -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+  .tag .lip i { --i: url("/resources/icons/angle-small-down.svg"); width: 1.3em; height: 1.3em; }
+
+  /* ---------- Polish pass (unslop): one type rhythm, quiet footer ----------
+     Two trackings only: --track for buttons, headings and links, --track-label for small labels. */
+  :root { --track: .08em; --track-label: .12em; }
+  .tag nav a { letter-spacing: var(--track); }
+  .tag .lip, .site-footer h2 { letter-spacing: var(--track-label); }
+
+  /* Footer: forest-dark (from the cover's treeline) instead of flat black, so the step from the
+     cream page reads as the bottom of the same picture; plain links and one-colour icons. */
+  .site-footer { background: #1d231f; padding: 32px 5vw; }
+  .foot-grid { gap: 24px 48px; align-items: flex-start; } /* headings on one line */
+  .legal { align-self: flex-end; }
+  .site-footer h2 { font-size: 13px; margin-bottom: 12px; }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; list-style: none; padding: 0; }
+  .links a { display: inline-block; padding: 8px 0; font-weight: 800; text-decoration: none;
+             text-underline-offset: .3em; transition: color .2s; }
+  .links a:hover, .links a:focus-visible { text-decoration: underline; outline: none; }
+  .icons { gap: 4px 8px; margin-left: -10px; } /* icons' own padding lines them up with the heading */
+  .icons a { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 8px; }
+  .icons a:hover, .icons a:focus-visible { background: #f3eedf1a; text-decoration: none; }
+  .icons .ico { width: 22px; height: 22px; }
+  .legal p { font-size: 13px; opacity: .6; line-height: 1.5; }
+  .legal a { text-underline-offset: .2em; }
+
+  @media (max-width: 800px), (max-aspect-ratio: 1/1) { .legal { text-align: left; } }
+</style>
+<slot name="head" />
+</head>
+<body>
+
+<h1 class="holemark"><span>NotMike</span></h1>
+
+<div class="tag">
+  <button aria-haspopup="true" aria-expanded="false" aria-label="NotMike — menú"></button>
+  <nav aria-label="Principal">
+    <a href="#">Tienda</a>
+    <a href="#">Blog</a>
+    <a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy">Música</a>
+    <a href="#contacto">Contacto</a>
+    <span class="lip" aria-hidden="true">Menú <i class="ico"></i></span>
+  </nav>
+</div>
+
+<aside class="listen" aria-label="Escucha a NotMike">
+  <button aria-expanded="false" aria-controls="listen-panel" aria-label="Abrir reproductor de Spotify">
+    <img src="/resources/icons/spotify-light.svg" alt=""><i aria-hidden="true">‹</i>
+  </button>
+  <div class="panel" id="listen-panel">
+    <iframe id="spotify-embed" src="https://open.spotify.com/embed/artist/2A4kFqtxOV5F75jjPt6Dxy?utm_source=generator&amp;theme=0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy" title="NotMike en Spotify"></iframe>
+  </div>
+</aside>
+
+<slot />
+
+<footer class="site-footer" id="contacto">
+  <div class="foot-grid">
+    <div>
+      <h2>Explora</h2>
+      <ul class="links">
+        <li><a href="#">Tienda</a></li>
+        <li><a href="#">Blog</a></li>
+        <li><a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy">Música</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Síguenos</h2>
+      <ul class="links icons">
+        <li><a href="https://open.spotify.com/artist/2A4kFqtxOV5F75jjPt6Dxy" aria-label="Spotify"><i class="ico" style="--i: url(/resources/icons/spotify-light.svg)"></i></a></li>
+        <!-- TODO: real profile URLs -->
+        <li><a href="#" aria-label="Instagram"><i class="ico" style="--i: url(/resources/icons/instagram-mono.svg)"></i></a></li>
+        <li><a href="#" aria-label="Apple Music"><i class="ico" style="--i: url(/resources/icons/apple-music-light.svg)"></i></a></li>
+        <li><a href="#" aria-label="YouTube"><i class="ico" style="--i: url(/resources/icons/youtube-mono.svg)"></i></a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Booking y prensa</h2>
+      <a class="mail" href="mailto:contacto@notmike.com">contacto@notmike.com</a>
+    </div>
+    <div>
+      <h2>Apariencia</h2>
+      <button class="theme-toggle" type="button" role="switch" aria-checked="false">Modo oscuro</button>
+    </div>
+    <div class="legal">
+      <p>© 2026 NotMike. Hecho en Medellín.</p>
+      <!-- TODO: license text -->
+      <p class="license">Todos los derechos reservados.</p>
+      <p class="credit">Íconos: <a href="https://www.flaticon.com/uicons">Uicons by Flaticon</a></p>
+    </div>
+  </div>
+</footer>
+
+<script is:inline>
+  { // menu tag + Spotify drawer: on every page
+  const $ = s => document.querySelector(s);
+  // Menu tag: tap/click the tag or the "Menú" strip to toggle, tap anywhere else (or Esc) to close.
+  const tag = $('.tag'), tagBtn = $('.tag button');
+  const setMenu = open => {
+    tag.classList.toggle('open', open);
+    tagBtn.setAttribute('aria-expanded', open);
+    if (!open && tag.contains(document.activeElement)) document.activeElement.blur();
+  };
+  tagBtn.addEventListener('click', () => setMenu(!tag.classList.contains('open')));
+  $('.tag .lip').addEventListener('click', () => setMenu(!tag.classList.contains('open')));
+  tag.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  // pointerdown, not click: iOS doesn't fire click on plain page areas
+  addEventListener('pointerdown', e => { if (!tag.contains(e.target)) setMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  // Spotify drawer: same pattern as the tag (tap to toggle, tap outside / Esc to close).
+  const listen = $('.listen'), listenBtn = $('.listen button');
+  const setListen = open => {
+    listen.classList.toggle('open', open);
+    listenBtn.setAttribute('aria-expanded', open);
+    if (!open && listen.contains(document.activeElement)) document.activeElement.blur();
+  };
+  listenBtn.addEventListener('click', () => setListen(!listen.classList.contains('open')));
+  addEventListener('pointerdown', e => { if (!listen.contains(e.target)) setListen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setListen(false); });
+
+  // Spotify drawer and a page's own player play one at a time: the drawer announces
+  // 'spotify:play' when it starts, and pauses when a page announces 'preview:play'.
+  let spotify = null, spotifyPlaying = false;
+  window.onSpotifyIframeApiReady = api => {
+    const el = $('#spotify-embed');
+    api.createController(el, { uri: 'spotify:artist:2A4kFqtxOV5F75jjPt6Dxy', width: '100%', height: el.offsetHeight || 352 }, c => {
+      spotify = c;
+      c.addListener('playback_update', e => {
+        spotifyPlaying = !e.data.isPaused;
+        if (spotifyPlaying) dispatchEvent(new Event('spotify:play'));
+      });
+    });
+  };
+  addEventListener('preview:play', () => { if (spotifyPlaying) spotify.pause(); });
+
+  // Dark mode switch. Until the visitor picks, the page follows the device setting (also live).
+  const html = document.documentElement, themeBtn = $('.theme-toggle');
+  const device = matchMedia('(prefers-color-scheme: dark)');
+  const setTheme = t => { html.dataset.theme = t; themeBtn.setAttribute('aria-checked', t === 'dark'); };
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  setTheme(html.dataset.theme || 'light');
+  themeBtn.addEventListener('click', () => {
+    const t = html.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(t);
+    try { localStorage.setItem('theme', t); } catch {}
+  });
+  device.addEventListener('change', e => { if (!saved()) setTheme(e.matches ? 'dark' : 'light'); });
+  }
+</script>
+<slot name="scripts" />
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+</body>
+</html>

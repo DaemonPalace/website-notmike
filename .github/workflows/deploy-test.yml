@@ -1,0 +1,27 @@
+# test: Cloudflare Worker notmike-test + R2 bucket notmike-media-test. Deploys every push to test.
+# Media comes from R2 bucket notmike-media-dev. Rollback: run by hand with an older commit in "ref".
+name: deploy-test
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "Commit, tag or branch to deploy (empty = latest test)", required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy-cloudflare.yml
+    permissions: { contents: read, id-token: write }
+    secrets: inherit
+    with:
+      environment: test
+      wrangler-env: test
+      media-from: notmike-media-dev
+      ref: ${{ inputs.ref || '' }}

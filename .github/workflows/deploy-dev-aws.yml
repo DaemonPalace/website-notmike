@@ -1,0 +1,44 @@
+# dev-aws: the AWS prototype (S3 + CloudFront, password-protected). Deploys every push to dev-aws.
+# Rollback: run this workflow by hand with an older commit in "ref".
+name: deploy-dev-aws
+on:
+  push:
+    branches: [dev-aws]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "Commit, tag or branch to deploy (empty = latest dev-aws)", required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: dev-aws, url: "${{ vars.SITE_URL }}" }
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.ref || github.sha }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with: { role-to-assume: "${{ vars.AWS_ROLE_ARN }}", aws-region: us-east-1 }
+      - name: Upload the site (code only; media lives in its own bucket and is never touched)
+        env: { BUCKET: "${{ vars.SITE_BUCKET }}" }
+        run: |
+          aws s3 sync dist "s3://$BUCKET" --delete --exclude "media/*" --exclude "*.html" --exclude ".assetsignore"
+          aws s3 sync dist "s3://$BUCKET" --delete --exclude "*" --include "*.html" \
+            --cache-control no-cache --content-type "text/html; charset=utf-8"
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test the live site (media must be there too)
+        env:
+          BASE_URL: ${{ vars.SITE_URL }}
+          BASIC_AUTH: ${{ secrets.BASIC_AUTH }}
+          MEDIA_REQUIRED: "1"
+        run: npm run test:smoke

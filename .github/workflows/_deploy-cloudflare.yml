@@ -1,0 +1,90 @@
+# Shared deploy for the Cloudflare environments (dev-cf, test, prod): copy media from the previous
+# environment into this one's R2 bucket, deploy the Worker, smoke test the live site.
+# Skips with a notice until the environment's Cloudflare variables and secrets are set.
+name: _deploy-cloudflare
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true, description: "GitHub environment: dev-cf | test | prod" }
+      wrangler-env: { type: string, required: true, description: "wrangler.jsonc env: dev | test | prod" }
+      media-from: { type: string, required: true, description: "'aws' (dev media bucket) or an R2 bucket name" }
+      ref: { type: string, required: false, default: "" }
+    outputs:
+      deployed: { description: "true when something was deployed", value: "${{ jobs.deploy.outputs.deployed }}" }
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: "${{ inputs.environment }}", url: "${{ vars.SITE_URL }}" }
+    permissions: { contents: read, id-token: write }
+    outputs:
+      deployed: ${{ steps.ready.outputs.ok }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      MEDIA_BUCKET: notmike-media-${{ inputs.wrangler-env }}
+      WRANGLER_SEND_METRICS: "false"
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required # R2 compatibility
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - name: Is this environment set up on Cloudflare?
+        id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Cloudflare is not configured for this environment yet (see docs/deploying.md). Nothing deployed."; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.ref || github.sha }}" }
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - if: steps.ready.outputs.ok == 'true'
+        run: npm ci && npm run build
+
+      # ---- media: previous environment -> this one (never from git) ----
+      - name: Sign in to AWS (read-only on the dev media bucket)
+        if: steps.ready.outputs.ok == 'true' && inputs.media-from == 'aws'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with: { role-to-assume: "${{ vars.MEDIA_READ_ROLE_ARN }}", aws-region: us-east-1 }
+      - name: Download media from dev-aws
+        if: steps.ready.outputs.ok == 'true' && inputs.media-from == 'aws'
+        env: { SOURCE: "${{ vars.MEDIA_SOURCE_BUCKET }}" }
+        run: aws s3 sync "s3://$SOURCE/media" media-copy/media --only-show-errors
+      - name: Download media from the previous R2 bucket
+        if: steps.ready.outputs.ok == 'true' && inputs.media-from != 'aws'
+        env:
+          SOURCE: ${{ inputs.media-from }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_SOURCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SOURCE_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: aws s3 sync "s3://$SOURCE/media" media-copy/media --only-show-errors --endpoint-url "https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
+      - name: Upload media to this environment's R2 bucket (adds and updates, never deletes)
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ""
+          AWS_DEFAULT_REGION: auto
+        run: |
+          mkdir -p media-copy/media
+          aws s3 sync media-copy/media "s3://$MEDIA_BUCKET/media" --only-show-errors --endpoint-url "https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
+
+      # ---- site ----
+      - name: Deploy the Worker
+        if: steps.ready.outputs.ok == 'true'
+        env: { WRANGLER_ENV: "${{ inputs.wrangler-env }}" }
+        run: npx wrangler deploy --env "$WRANGLER_ENV"
+      - if: steps.ready.outputs.ok == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test the live site (through Cloudflare Access)
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          BASE_URL: ${{ vars.SITE_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          MEDIA_REQUIRED: "1"
+        run: npm run test:smoke

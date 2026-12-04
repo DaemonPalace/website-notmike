@@ -1,0 +1,41 @@
+# prod: Cloudflare Worker notmike-prod + R2 bucket notmike-media-prod. Deploys every push to prod,
+# after the owner approves it (prod environment protection). Media comes from R2 bucket notmike-media-test.
+# A successful deploy is recorded as a GitHub Release with notes generated from the merged PRs.
+# Rollback: run by hand with an older commit in "ref" (or `npx wrangler rollback --env prod`).
+name: deploy-prod
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "Commit, tag or branch to deploy (empty = latest prod)", required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy-cloudflare.yml
+    permissions: { contents: read, id-token: write }
+    secrets: inherit
+    with:
+      environment: prod
+      wrangler-env: prod
+      media-from: notmike-media-test
+      ref: ${{ inputs.ref || '' }}
+
+  release:
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - name: Tag and release what went live
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        run: |
+          tag="v$(date -u +%Y.%m.%d).$GITHUB_RUN_NUMBER"
+          gh release create "$tag" --repo "$REPO" --target "$GITHUB_SHA" --title "$tag" --generate-notes

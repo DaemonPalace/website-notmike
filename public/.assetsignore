@@ -1,0 +1,2 @@
+# Media is served from R2 by the Worker, never uploaded as a static asset.
+media/

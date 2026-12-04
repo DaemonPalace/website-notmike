@@ -1,0 +1,27 @@
+# dev-cf: Cloudflare Worker notmike-dev + R2 bucket notmike-media-dev. Deploys every push to dev-cf.
+# Media comes from dev-aws (S3). Rollback: run by hand with an older commit in "ref".
+name: deploy-dev-cf
+on:
+  push:
+    branches: [dev-cf]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "Commit, tag or branch to deploy (empty = latest dev-cf)", required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev-cf
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy-cloudflare.yml
+    permissions: { contents: read, id-token: write }
+    secrets: inherit
+    with:
+      environment: dev-cf
+      wrangler-env: dev
+      media-from: aws
+      ref: ${{ inputs.ref || '' }}

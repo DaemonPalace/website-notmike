@@ -1,0 +1,44 @@
+/* Dark mode for the homepage (html[data-theme="dark"]): the page is dark and the clear vinyl is
+   drawn light-on-dark. Site-wide dark rules (page colour, text, footer) are in Layout.astro. */
+[data-theme="dark"] .cta { background: var(--cream); color: var(--ink); }
+[data-theme="dark"] .cta:hover, [data-theme="dark"] .cta:focus-visible { background: var(--red); color: var(--cream); }
+[data-theme="dark"] .play { background: var(--page); color: var(--cream); border-color: var(--cream); }
+[data-theme="dark"] .play:hover, [data-theme="dark"] .play:focus-visible { background: var(--cream); color: var(--ink); }
+
+/* Vinyl: same proportions as cream (label 21.2%, run-out to 40.3%, music to 67.9%), lines light on dark */
+[data-theme="dark"] .disc {
+  background:
+    radial-gradient(circle, #0000 0 calc(70.7% - 11px), #ffffff90 calc(70.7% - 10px), #ffffff00 calc(70.7% - 8px),
+                            #ffffff10 calc(70.7% - 7px), #ffffff30 calc(70.7% - 1px), #0000 70.7%),  /* edge band */
+    radial-gradient(circle, #0000 0 22.8%, #00000033 22.96%, #ffffff27 23.26%, #0000 23.56%,
+                            #0000 0 24.3%, #00000033 24.41%, #ffffff27 24.71%, #0000 25.01%,
+                            #0000 0 25.7%, #00000033 25.86%, #ffffff27 26.16%, #0000 26.46%,
+                            #0000 0 27.2%, #00000033 27.31%, #ffffff27 27.61%, #0000 27.91%,
+                            #0000 0 28.6%, #00000033 28.76%, #ffffff27 29.06%, #0000 29.36%,
+                            #0000 0 30.1%, #00000033 30.21%, #ffffff27 30.51%, #0000 30.81%,
+                            #0000 0 31.5%, #00000033 31.66%, #ffffff27 31.96%, #0000 32.26%,
+                            #0000 0 33.0%, #00000033 33.11%, #ffffff27 33.41%, #0000 33.71%,
+                            #0000 0 34.4%, #00000033 34.56%, #ffffff27 34.86%, #0000 35.16%,
+                            #0000 0 35.9%, #00000033 36.01%, #ffffff27 36.31%, #0000 36.61%,
+                            #0000 0 37.3%, #00000033 37.46%, #ffffff27 37.76%, #0000 38.06%,
+                            #0000 0 38.8%, #00000033 38.91%, #ffffff27 39.21%, #0000 39.51%),                                                             /* run-out: thick grooves */
+    radial-gradient(circle, #0000 0 39.9%, #00000035 40.3%, #ffffff35 40.8%, #0000 41.3%,  /* run-out / music boundary */
+                            #0000 0 47%, #0000002e 47.3%, #ffffff23 47.7%, #0000 48.1%,              /* track gaps */
+                            #0000 0 54.5%, #0000002e 54.8%, #ffffff23 55.2%, #0000 55.6%,
+                            #0000 0 61%, #0000002e 61.3%, #ffffff23 61.7%, #0000 62.1%),
+    radial-gradient(circle, #ffffff0d 0 40.3%, #ffffff17 40.9% 67.9%, #ffffff10 68.3%); /* tint: clearer run-out, music area only slightly smokier */
+  backdrop-filter: blur(1.5px) brightness(1.03);
+  box-shadow: inset 0 0 0 1px #ffffff14, inset 0 0 8px #00000030; /* bevel; no offset, so spinning doesn't move it */
+}
+[data-theme="dark"] .disc::after { background: repeating-radial-gradient(circle, #ffffff15 0 1px, #00000020 1px 2px, #0000 2px 3px); }
+
+/* Lighting: white shows much more on the dark page, so a softer sheen; deeper shadows */
+[data-theme="dark"] .glare {
+  background:
+    conic-gradient(from 45deg, #2a333926 0deg, #2a333900 34deg 146deg, #2a33391a 180deg, #2a333900 214deg 326deg, #2a333926 360deg),
+    linear-gradient(135deg, #ffffff22 0%, #ffffff00 50%, #00000018 100%);
+  opacity: .85;
+}
+[data-theme="dark"] .disc-shadow { box-shadow: 4px 6px 10px #00000033, 12px 18px 40px #00000066; }
+[data-theme="dark"] .stage::after { background: linear-gradient(#00000080, #0000003d 22%, #00000018 55%, #0000); }
+[data-theme="dark"] .stage::before { background: radial-gradient(circle at 64% 100%, #0000 0 45%, #0000001c 68%, #00000038 88%, #00000048 100%); }
