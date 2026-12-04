@@ -6,6 +6,11 @@ updates:
     target-branch: dev-aws
     schedule: { interval: weekly, day: monday }
     commit-message: { prefix: "build", include: scope }
+    ignore:
+      # @astrojs/check (npm run check) supports TypeScript ^5 || ^6 only. Remove this once a release
+      # of @astrojs/check accepts TypeScript 7 (npm view @astrojs/check peerDependencies).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
