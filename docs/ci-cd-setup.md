@@ -141,8 +141,10 @@ Verified: a `feature/*` → `prod` PR was blocked.
 
 1. **Cloudflare setup** for dev-cf, test and prod, following [deploying.md](deploying.md): R2 buckets, API tokens,
    R2 keys, Access plus service tokens. Then promote `dev-aws` → `dev-cf`.
-2. **Root access keys:** delete them from the AWS account. IAM changes need root today, and are made only with the
-   owner's explicit approval.
+2. **Root sign-in:** the admin CLI profile signs in as root through `aws login` (temporary browser-session
+   credentials, no stored keys). IAM changes need it today, and are made only with the owner's explicit approval.
+   Confirm root has no access keys and has MFA. Consider an admin IAM user or IAM Identity Center for day-to-day
+   admin work.
 3. **Old file versions:** add lifecycle rules that expire them in the versioned S3 buckets, so storage stays cheap.
 4. **At launch:**
    - Move prod to its own Cloudflare account.
