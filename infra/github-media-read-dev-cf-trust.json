@@ -9,7 +9,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:DaemonPalace/website-notmike:environment:dev-cf"
+          "token.actions.githubusercontent.com:sub": "repo:DaemonPalace@176678192/website-notmike@1482828628:environment:dev-cf"
         }
       }
     }
